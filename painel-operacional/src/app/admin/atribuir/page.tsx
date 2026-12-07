@@ -14,6 +14,7 @@ import { LOGISTICA_24_E_25_OUTUBRO } from '@/lib/logistica24e25Outubro';
 import { LOGISTICA_31OUT_A_02NOV } from '@/lib/logistica30out2novOutubro';
 import { LOGISTICA_6_A_8_NOVEMBRO } from '@/lib/logistica6a8Novembro';
 import { LOGISTICA_21_E_22_NOVEMBRO } from '@/lib/logistica21e22Novembro';
+import { LOGISTICA_7_E_8_DEZEMBRO } from '@/lib/logistica7e8Dezembro';
 import LogisticaDosContratos from '@/components/LogisticaDosContratos';
 import { extrairTextoContrato } from '@/lib/lerContrato';
 
@@ -179,6 +180,15 @@ export default function AtribuirLogisticaPage() {
               placeholder="Cole aqui o texto da logística..."
               className="w-full rounded-xl bg-slate-800 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-slate-700 focus:ring-brand-500"
             />
+            <button
+              onClick={() => {
+                setDrafts(LOGISTICA_7_E_8_DEZEMBRO.map((d) => ({ ...d })));
+                setAtribuicoes({});
+              }}
+              className="rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white"
+            >
+              ⚡ Carregar contratos de 07 e 08 de dezembro (Lívia e ACRO)
+            </button>
             <button
               onClick={() => {
                 setDrafts(LOGISTICA_21_E_22_NOVEMBRO.map((d) => ({ ...d })));
