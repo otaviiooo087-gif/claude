@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  height: 100%;
+  overscroll-behavior-y: none;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: #0f172a;
+}
+
+/* Faz o marcador de carro no mapa deslizar suavemente até a posição nova
+   (estilo Uber) em vez de pular de um ponto a outro — o Leaflet só move o
+   elemento via transform, então basta animar essa propriedade em CSS. */
+.marcador-operador {
+  transition: transform 1.2s linear;
+}
+
+/* Carrinho do replay de trajeto (Monitoramento de equipe) — passo mais
+   rápido que o marcador ao vivo, pra acompanhar a animação da reprodução. */
+.marcador-replay {
+  transition: transform 0.35s linear;
+}
+
+/* Bolha de ETA (estilo Uber) acima do carrinho no mapa admin. */
+.etiqueta-eta {
+  background: #0f172a;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.etiqueta-eta::before {
+  display: none;
+}
+
+/* Deixa as tiles do OpenStreetMap com visual mais clean/discreto (sem
+   depender de um provedor de mapa pago que exige chave de API). */
+.tiles-limpo {
+  filter: saturate(0.75) brightness(1.05) contrast(0.95);
+}
+
+/* 2ª via do contrato: só o contrato (A4) sai na impressão / PDF */
+#via-impressao { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body > *:not(#via-impressao) { display: none !important; }
+  #via-impressao { display: block !important; width: 210mm; }
+  #via-impressao article { width: 190mm; margin: 10mm auto; font-size: 11px; }
+}
