@@ -12,6 +12,7 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 | F ou clique | atirar |
 | Q | trocar de arma |
 | P | celular (contatos e encontros) |
+| G | GPS: armaria, concessionária, delegacia, empregos, bicheiro, gabinete |
 | Shift | correr |
 | Espaço | freio de mão |
 | M | silenciar |
@@ -20,6 +21,8 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 Bares, padarias, farmácias, barracas e outras lojas de rua vendem itens com efeito (E na porta), e os orelhões chamam moto ou capangas.
 
 O jogo tem 3 capítulos de missões (o último é o da máfia, com cargos, capangas, empresas e territórios), 15 cartões-postais escondidos e salva o progresso no navegador.
+
+**Vida na cidade** (tudo fictício): armaria, concessionária com cinco veículos, concurso para policial e plantões, serviços de motoboy, taxista e gari, bicheiro, lavagem de dinheiro e um vereador que troca favores por influência (dá até para se eleger).
 
 No celular aparecem botões na tela.
 

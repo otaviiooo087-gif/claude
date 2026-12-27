@@ -10,6 +10,7 @@ import { loadSkins, updateSkins } from './skins.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
+import { createCity } from './cidade.js';
 import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
@@ -139,7 +140,7 @@ const MISSIONS = [
   { text: 'Volte ao Rio e busque a mala no porto', x: -300, z: 75, pay: 1200 },
   { text: 'Leve a mala até o estádio carioca', x: -225, z: 0, pay: 1000 },
   { text: 'Era uma armadilha! Despiste a polícia', pay: 3000, wanted: 3, done: () => wanted === 0, end: 'Fim do capítulo 2!' },
-  { text: 'Capítulo 3 — A Família: compre uma arma na armaria (E)', x: -112, z: 32, pay: 500, done: () => crime.state.weapon >= 0 },
+  { text: 'Capítulo 3 — A Família: compre uma arma na armaria (E)', x: ARMORIES[0][0], z: ARMORIES[0][1], pay: 500, done: () => crime.state.weapon >= 0 },
   { text: 'Tome o Porto dos Corvos (F atira)', x: -225, z: 75, pay: 1000, done: () => crime.state.turf.has(0) },
   { text: 'Abra seu império: compre uma empresa', x: -37, z: 32, pay: 500, done: () => crime.state.owned.size >= 1 },
   { text: 'Vá à sede e recrute um capanga', x: -37, z: 48, pay: 500, done: () => crime.state.crew >= 1 },
@@ -220,7 +221,7 @@ function updateCards(dt, pos) {
 }
 
 // ---------- progresso ----------
-const progress = () => ({ mission, money, cards: [...found], crime: crime.data(), love: romance.data() });
+const progress = () => ({ mission, money, cards: [...found], crime: crime.data(), city: city.data(), love: romance.data() });
 const SAVE = 'asfalto-save';
 function load() {
   try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; }
@@ -234,6 +235,7 @@ const keys = {};
 let started = false;
 function press(code) {
   if (code === 'KeyE') interact();
+  if (code === 'KeyG') (openAt ? closeMenu() : showMenu(city.gps()));
   if (code === 'KeyQ') crime.switchWeapon();
   if (code === 'KeyP') (openAt ? closeMenu() : romance.phone());
   if (/^Digit[1-9]$/.test(code)) $('menu').querySelectorAll('button')[code.slice(5) - 1]?.click();
@@ -301,10 +303,17 @@ function shopMenu() {
     money -= price; beep(700); shopEffect(fx, spot); save();
   }])];
 }
-const placeMenu = () => (player.car ? null : romance.menu() || crime.menu() || airportMenu() || shopMenu());
+const placeMenu = () => (player.car ? null : romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
+});
+const city = createCity({
+  scene, player, say, beep, closeMenu, parked,
+  api: {
+    money: () => money, pay: (n) => (money += n), save: () => save(), addWanted: (n) => addWanted(n),
+    clearWanted: () => (wanted = 0), owns: (i) => crime.state.owned.has(i),
+  },
 });
 const currentMenu = () => placeMenu() || ['', []];
 function interact() {
@@ -571,7 +580,9 @@ function drawMap(map, pos, center, s) {
     map.fillStyle = crime.state.turf.has(i) ? '#c77dff66' : '#ff3b3b44';
     map.beginPath(); map.arc(px(t.x), pz(t.z), t.r * s, 0, 7); map.fill();
   });
-  for (const [x, z] of ARMORIES) dot(x, z, '#ff6b6b');
+  for (const [x, z] of ARMORIES) dot(x, z, '#ff6b6b', 4);
+  for (const q of city.places) if (q.id !== 'arma') dot(q.x, q.z, '#35e0ff', 3);
+  if (map === big) { map.font = '700 10px system-ui'; map.fillStyle = '#fff'; city.places.forEach((q, i) => map.fillText(q.label.split(' ·')[0], px(q.x), pz(q.z) + (i % 2 ? 14 : -6))); }
   for (const [x, z] of HQS) dot(x, z, '#c77dff');
   for (const b of BUSINESSES) dot(b.x, b.z, '#7bed9f');
   for (const f of crime.foes) if (!f.dead) dot(f.mesh.position.x, f.mesh.position.z, '#ff3b3b', 2);
@@ -614,6 +625,7 @@ function frame(now) {
     if (keys.KeyF || keys.Mouse) crime.shoot();
     crime.update(dt, pos);
     romance.update(pos);
+    $('job').textContent = city.update(dt, pos);
     settle();
     if (openAt && openAt.distanceTo(pos) > 3) closeMenu();
     $('life').innerHTML = crime.hud();
@@ -640,6 +652,7 @@ function boot(data) {
   money = d?.money || 0;
   found.clear(); (d?.cards || []).forEach((i) => found.add(i));
   crime.restore(d?.crime);
+  city.restore(d?.city);
   romance.restore(d?.love);
   startMission(d?.mission || 0);
   if (!d?.mission && !found.size) return;
@@ -648,7 +661,7 @@ function boot(data) {
   if ((mission >= 5 && mission <= 10) || mission >= 19) player.mesh.position.set(855, 0, 34);
 }
 $('new').onclick = () => {
-  money = 0; wanted = 0; found.clear(); crime.restore(); romance.restore(); startMission(0); save();
+  money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); startMission(0); save();
   player.mesh.position.set(-45, 0, 46);
   $('play').click();
 };
@@ -656,4 +669,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

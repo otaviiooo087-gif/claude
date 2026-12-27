@@ -140,7 +140,7 @@ const STYLES = [
 let cars = 0;
 
 export class Vehicle {
-  constructor(scene, kind, x, z, h = 0, color = '#c1121f') {
+  constructor(scene, kind, x, z, h = 0, color = '#c1121f', styleName) {
     this.kind = kind; this.spec = KINDS[kind]; this.h = h; this.v = 0;
     const g = (this.mesh = new THREE.Group());
     if (kind === 'moto') {
@@ -182,8 +182,8 @@ export class Vehicle {
       }
       part(g, rbox(1.8, 0.35, 0.05), std('#111', 0.3), 0, 2.9, 4.52);
     } else {
-      const body = paint(kind === 'taxi' ? '#f6bd16' : kind === 'police' ? '#e9ecef' : color);
-      const style = kind === 'car' ? STYLES[cars++ % STYLES.length] : STYLES[0];
+      const body = paint(kind === 'taxi' ? '#f6bd16' : kind === 'police' ? '#15171b' : color);
+      const style = STYLES.find((t) => t.name === styleName) || (kind === 'car' ? STYLES[cars++ % STYLES.length] : STYLES[0]);
       part(g, profile(`body-${style.name}`, style.body, 2.1), body);
       part(g, profile(`glass-${style.name}`, style.glass, 1.84), GLASS());
       const [r0, r1, ry] = style.roof;
@@ -210,7 +210,7 @@ export class Vehicle {
       part(g, capsule(0.06, 0.2), CHROME(), 0.6, 0.42, -2.3).rotation.x = Math.PI / 2;
       if (kind === 'taxi') part(g, rbox(0.55, 0.22, 0.3), std('#fff', 0.4), 0, 1.98, -0.3);
       if (kind === 'police') {
-        for (const x2 of [-1.06, 1.06]) part(g, rbox(0.04, 0.28, 3.6, 0.02), std('#1d3557', 0.4, 0.4), x2, 0.8, 0);
+        for (const x2 of [-1.06, 1.06]) part(g, rbox(0.04, 0.28, 3.6, 0.02), std('#e9ecef', 0.4, 0.4), x2, 0.8, 0);
         this.lights = [-0.42, 0.42].map((x2, i) => part(g, rbox(0.7, 0.2, 0.35), std(i ? '#2f6bff' : '#ff3040', 0.2), x2, 1.98, -0.38));
       }
     }

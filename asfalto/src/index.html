@@ -10,6 +10,8 @@
   canvas{display:block}
   .hud{position:fixed;text-shadow:0 2px 4px #000;pointer-events:none}
   #mission{top:10px;left:10px;max-width:min(360px,55vw);background:#0009;padding:10px 14px;border-radius:10px;font-size:14px}
+  #job{top:74px;left:10px;max-width:min(360px,55vw);color:#35e0ff;font-weight:700;font-size:14px}
+  .touch #job{top:200px}
   #stats{top:10px;right:10px;text-align:right;font-size:18px;font-weight:700}
   #stars{color:#ffd23f;font-size:24px}
   #map{position:fixed;left:10px;bottom:10px;border-radius:10px;background:#000a}
@@ -35,6 +37,7 @@
 </head>
 <body>
 <div id="mission" class="hud"></div>
+<div id="job" class="hud"></div>
 <div id="stats" class="hud"><div id="money"></div><div id="stars"></div><div id="speed"></div><div id="place"></div><div id="life"></div></div>
 <div id="menu"></div>
 <div id="veil"></div>
@@ -50,13 +53,14 @@
   <button data-k="KeyE" style="right:96px;bottom:70px">E</button>
   <button data-k="KeyF" style="right:96px;bottom:150px">🔫</button>
   <button data-k="KeyQ" style="right:178px;bottom:110px">Q</button>
+  <button data-k="KeyG" style="right:96px;bottom:230px">🗺</button>
   <button data-k="KeyP" style="right:14px;bottom:190px">📱</button>
   <button data-k="Space" style="right:178px;bottom:30px">✋</button>
 </div>
 <div id="start">
   <h1>ASFALTO<br><small>Rio–Sampa</small></h1>
   <p>Nando tem uma moto velha, muita conta atrasada<br>e um pacote que precisa chegar em São Paulo.</p>
-  <p>WASD / setas: mover · E: veículo/loja · F ou clique: atirar · Q: trocar arma · P: celular · Shift: correr · Espaço: freio · M: silenciar · N ou toque no mapa: mapa grande</p>
+  <p>WASD / setas: mover · E: veículo/loja · F ou clique: atirar · Q: trocar arma · P: celular · G: GPS (armaria, lojas, empregos) · Shift: correr · Espaço: freio · M: silenciar · N ou toque no mapa: mapa grande</p>
   <button id="play">JOGAR</button>
   <button id="new">Novo jogo</button>
 </div>

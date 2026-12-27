@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { solids } from './world.js';
 import { ground } from './terrain.js';
+import { storefront } from './lojas.js';
 import { makePerson, walk, collide } from './actors.js';
 
 export const WEAPONS = [
@@ -51,7 +52,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
     sprite.position.set(x, 4, z); sprite.scale.set(5, 1.25, 1); scene.add(sprite);
   }
-  ARMORIES.forEach(([x, z]) => sign(x, z, 'ARMARIA', '#ff6b6b'));
+  ARMORIES.forEach((a) => { Object.assign(a, storefront(scene, a[0], a[1], 'ARMARIA O CARCARÁ', '#8f1d1d', 'guns')); });
   HQS.forEach(([x, z]) => sign(x, z, 'SEDE', '#c77dff'));
   BUSINESSES.forEach((b) => sign(b.x, b.z, b.name.toUpperCase(), '#7bed9f'));
   sign(290, 27, 'EMBARQUE', '#74c0fc'); sign(560, 27, 'EMBARQUE', '#74c0fc');
