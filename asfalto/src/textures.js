@@ -31,6 +31,12 @@ function home(g, s) {
   g.fillStyle = grad; g.fillRect(36, 32, 56, 62);
   g.fillStyle = '#ddd'; g.fillRect(62, 32, 4, 62);
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(28, 100, 72, 6);
+  g.fillStyle = '#c9c4ba'; g.fillRect(26, 98, 76, 5);                 // peitoril
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(40, 36, 8, 26);    // brilho
+  g.fillStyle = '#b8b2a6'; g.fillRect(36, 58, 56, 3);
+  const streak = g.createLinearGradient(0, 104, 0, 120);              // marca de chuva
+  streak.addColorStop(0, 'rgba(60,50,40,.25)'); streak.addColorStop(1, 'rgba(60,50,40,0)');
+  g.fillStyle = streak; g.fillRect(34, 104, 60, 16);
 }
 function tower(g, s) {
   const grad = g.createLinearGradient(0, 0, s, s);
@@ -46,6 +52,16 @@ export function makeMaterials() {
     new THREE.MeshStandardMaterial({ map, roughness, metalness, vertexColors: true });
   return {
     plain: { mat: std(null, 0.85), u: 1, v: 1 },
+    brick: { mat: std(canvas(128, (g, s) => {                      // tijolo baiano aparente
+      g.fillStyle = '#c9c2b8'; g.fillRect(0, 0, s, s);
+      for (let row = 0, y = 2; y < s; y += 16, row++)
+        for (let x = (row % 2) * -16; x < s; x += 32) {
+          const t = 190 + r() * 50;
+          g.fillStyle = `rgb(${t},${t * 0.52},${t * 0.32})`; g.fillRect(x, y, 29, 13);
+          g.fillStyle = 'rgba(0,0,0,.25)'; for (let k = 3; k < 13; k += 4) g.fillRect(x + 1, y + k, 27, 1);
+        }
+      noise(g, s, 900, 0.2);
+    }), 0.95), u: 2.2, v: 2.2 },
     home: { mat: std(canvas(128, home), 0.75), u: 4, v: 3.6 },
     tower: { mat: std(canvas(128, tower), 0.25, 0.45), u: 4, v: 3.6 },
     asphalt: { mat: std(canvas(256, (g, s) => { g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, s, s); noise(g, s, 9000, 0.3); }), 0.82), u: 12, v: 12 },

@@ -39,4 +39,14 @@ export function updateAudio(speed, driving, police) {
   siren.frequency.value = 650 + Math.sin(ctx.currentTime * 7) * 180;
   sirenGain.gain.value = police ? 0.02 : 0;
 }
+let lastShot = 0;
+export function shotSound(kind = 0, vol = 1) {
+  if (!ctx || ctx.currentTime - lastShot < 0.05) return;
+  lastShot = ctx.currentTime;
+  const len = kind === 2 ? 0.35 : kind === 3 ? 0.2 : 0.12, buf = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = kind === 2 ? 900 : 2500; g.gain.value = 0.25 * vol;
+  src.connect(f).connect(g).connect(ctx.destination); src.start();
+}
 export function beep(freq = 880) { if (ctx) note(freq, ctx.currentTime, 0.25, 0.12); }

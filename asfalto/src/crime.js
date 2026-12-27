@@ -1,0 +1,337 @@
+// Armas, combate, máfia e negócios. Tudo fictício e sem sangue.
+import * as THREE from 'three';
+import { solids } from './world.js';
+import { ground } from './terrain.js';
+import { makePerson, walk, collide } from './actors.js';
+
+export const WEAPONS = [
+  { name: 'Pistola', price: 800, ammo: 60, dmg: 34, rate: 0.35, range: 35, shots: 1 },
+  { name: 'Submetralhadora', price: 3500, ammo: 150, dmg: 18, rate: 0.1, range: 35, shots: 1 },
+  { name: 'Escopeta', price: 2500, ammo: 30, dmg: 22, rate: 0.8, range: 18, shots: 6 },
+  { name: 'Fuzil', price: 8000, ammo: 120, dmg: 40, rate: 0.15, range: 55, shots: 1 },
+];
+export const RANKS = [
+  { name: 'Entregador', at: 0, crew: 0 }, { name: 'Soldado', at: 200, crew: 1 }, { name: 'Capitão', at: 800, crew: 2 },
+  { name: 'Chefe de Área', at: 1800, crew: 3 }, { name: 'Subchefe', at: 3200, crew: 4 }, { name: 'Chefão', at: 5000, crew: 6 },
+];
+export const BUSINESSES = [
+  { name: 'Lanchonete', x: -37, z: 32, price: 1500, rank: 0 },
+  { name: 'Lava-jato', x: 37, z: 48, price: 3000, rank: 1 },
+  { name: 'Padaria', x: 937, z: -32, price: 4000, rank: 1 },
+  { name: 'Oficina', x: -187, z: 32, price: 5000, rank: 1 },
+  { name: 'Boate', x: 112, z: -32, price: 9000, rank: 2 },
+  { name: 'Transportadora', x: -262, z: 32, price: 15000, rank: 3 },
+  { name: 'Hotel', x: 1012, z: 48, price: 25000, rank: 4 },
+];
+export const TURFS = [
+  { name: 'Porto', x: -225, z: 75, r: 34, men: 4, gang: '#4a1d6b' },
+  { name: 'Favela do Morro', x: -190, z: -150, r: 38, men: 6, gang: '#4a1d6b' },
+  { name: 'Praça dos Arcos', x: -37, z: -30, r: 30, men: 5, gang: '#4a1d6b' },
+  { name: 'Bairro Oriental', x: 1125, z: -40, r: 40, men: 6, gang: '#5c6370' },
+  { name: 'Estádio Paulistano', x: 937, z: 120, r: 36, men: 7, gang: '#5c6370' },
+];
+export const ARMORIES = [[-112, 32], [787, 32]], HQS = [[-37, 48], [862, -48]];
+const INCOME_EVERY = 30;
+
+export function createCrime({ scene, player, people, camera, api, say, beep, shotSound }) {
+  const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0 };
+  const foes = [], crew = [];
+  let cooldown = 0, hurtAgo = 99, income = 0, activeTurf = -1, boss = null, bossDown = false;
+
+  // ---------- marcos no mapa ----------
+  const pillar = new THREE.CylinderGeometry(1.1, 1.1, 0.25, 20);
+  function sign(x, z, text, color) {
+    const base = new THREE.Mesh(pillar, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+    base.position.set(x, 0.35, z); scene.add(base);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000b'; g.fillRect(0, 0, 256, 64);
+    g.fillStyle = color; g.font = '700 30px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+    sprite.position.set(x, 4, z); sprite.scale.set(5, 1.25, 1); scene.add(sprite);
+  }
+  ARMORIES.forEach(([x, z]) => sign(x, z, 'ARMARIA', '#ff6b6b'));
+  HQS.forEach(([x, z]) => sign(x, z, 'SEDE', '#c77dff'));
+  BUSINESSES.forEach((b) => sign(b.x, b.z, b.name.toUpperCase(), '#7bed9f'));
+  sign(290, 27, 'EMBARQUE', '#74c0fc'); sign(560, 27, 'EMBARQUE', '#74c0fc');
+
+  // ---------- tiros ----------
+  const tracers = Array.from({ length: 24 }, () => {
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: '#ffe08a' }));
+    l.frustumCulled = false; l.visible = false; scene.add(l);
+    return { l, t: 0 };
+  });
+  let next = 0;
+  function tracer(a, x, z) {
+    const tr = tracers[next++ % tracers.length], p = tr.l.geometry.attributes.position;
+    p.setXYZ(0, a.x, ground(a.x, a.z) + 1.35, a.z); p.setXYZ(1, x, ground(x, z) + 1.3, z); p.needsUpdate = true;
+    tr.l.visible = true; tr.t = 0.06;
+  }
+  function clear(a, b) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    for (let t = 1; t < d - 0.5; t += 1) {
+      const x = a.x + ((b.x - a.x) * t) / d, z = a.z + ((b.z - a.z) * t) / d;
+      if (solids.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.x1 - o.x0 > 2)) return false;
+    }
+    return true;
+  }
+  function giveGun(mesh) {
+    if (mesh.userData.gun) return;
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: '#111', metalness: 0.7, roughness: 0.4 }));
+    gun.position.set(0, -0.42, 0.04); mesh.userData.elbows[1].add(gun); mesh.userData.gun = gun;
+  }
+  const aimPose = (mesh) => { mesh.userData.arms[1].rotation.x = -1.5; mesh.userData.elbows[1].rotation.x = 0; };
+
+  // ---------- pessoas ----------
+  function actor(x, z, shirt, type, hp) {
+    const mesh = makePerson(shirt, type === 'cop' ? '#14213d' : '#1d1d22');
+    mesh.position.set(x, 0, z); scene.add(mesh); giveGun(mesh);
+    collide(mesh.position, 0.5);
+    return { mesh, type, hp, cd: 1 + Math.random(), down: 0, dead: 0 };
+  }
+  function hurt(p, dmg, byPlayer = true) {
+    if (p.dead) return;
+    p.hp = (p.hp ?? 60) - dmg;
+    if (byPlayer && !p.type) api.addWanted(api.wanted() ? 0 : 1);
+    if (p.hp > 0) return;
+    p.dead = p.type ? 8 : 30;
+    p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.y = ground(p.mesh.position.x, p.mesh.position.z) + 0.25;
+    if (p.type === 'cop') api.addWanted(1);
+    else if (!p.type && byPlayer) api.addWanted(1);
+    else if (p.type === 'foe') { gain(20); api.pay(60); }
+    else if (p === boss) { gain(200); api.pay(2000); bossDown = true; say('Chefe rival eliminado', 2.5); }
+  }
+
+  function gain(n) {
+    const before = rank();
+    s.respect += n;
+    if (rank() > before) { say(`Promovido a ${RANKS[rank()].name}!`, 3); beep(1100); }
+  }
+  const rank = () => RANKS.reduce((r, x, i) => (s.respect >= x.at ? i : r), 0);
+
+  function shoot() {
+    const w = WEAPONS[s.weapon];
+    if (!w || cooldown > 0 || player.car?.kind === 'police') return;
+    if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
+    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon);
+    const from = player.mesh.position, h = player.car ? player.car.h : player.h;
+    // mira assistida: o alvo mais à frente e à vista
+    let best = null, score = Infinity;
+    for (const p of [...foes, ...people]) {
+      if (p.dead) continue;
+      const dx = p.mesh.position.x - from.x, dz = p.mesh.position.z - from.z, d = Math.hypot(dx, dz);
+      if (d > w.range) continue;
+      let a = Math.atan2(dx, dz) - h;
+      a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      const limit = p.type ? (player.car ? 1.9 : 1.0) : 0.25;   // civis só se estiverem na mira
+      const value = a * 25 + d * 0.3 - (p.type ? 12 : 0);
+      if (a < limit && value < score && clear(from, p.mesh.position)) { score = value; best = p; }
+    }
+    if (best) {
+      const t = best.mesh.position, d = Math.hypot(t.x - from.x, t.z - from.z);
+      if (!player.car) { player.h = Math.atan2(t.x - from.x, t.z - from.z); player.mesh.rotation.y = player.h; }
+      tracer(from, t.x, t.z);
+      if (Math.random() < 1 - (d / w.range) * 0.3) hurt(best, w.dmg * (w.shots > 1 ? w.shots * (1 - d / w.range) + 1 : 1));
+    } else {
+      for (let i = 0; i < w.shots; i++) {
+        const a = h + (Math.random() - 0.5) * (w.shots > 1 ? 0.3 : 0.05);
+        tracer(from, from.x + Math.sin(a) * w.range, from.z + Math.cos(a) * w.range);
+      }
+    }
+    if (!player.car) aimPose(player.mesh);
+  }
+
+  function damage(n) {
+    if (player.car) n *= 0.4;
+    const soak = Math.min(s.armor, n * 0.7);
+    s.armor -= soak; s.hp -= n - soak; hurtAgo = 0;
+    if (s.hp > 0) return;
+    say('VOCÊ FOI ABATIDO', 3);
+    s.hp = 100; s.armor = 0;
+    api.die();
+    despawn();
+  }
+
+  function enemyAI(dt, f, pos) {
+    const m = f.mesh, d = Math.hypot(pos.x - m.position.x, pos.z - m.position.z);
+    // escolhe entre o jogador e os capangas
+    let target = pos, td = d, mate = null;
+    for (const c of crew) {
+      if (c.dead || !c.mesh.visible) continue;
+      const cd = c.mesh.position.distanceTo(m.position);
+      if (cd < td - 4) { td = cd; target = c.mesh.position; mate = c; }
+    }
+    if (td > 60) return;
+    m.rotation.y = Math.atan2(target.x - m.position.x, target.z - m.position.z);
+    const sees = td < 26 && clear(m.position, target);
+    if (!sees || td > 16) {
+      const speed = f.type === 'cop' ? 4.2 : 3.2;
+      m.position.x += Math.sin(m.rotation.y) * speed * dt; m.position.z += Math.cos(m.rotation.y) * speed * dt;
+      collide(m.position, 0.5);
+      f.phase = (f.phase || 0) + dt * speed * 2.4; walk(m, f.phase);
+    } else walk(m, 0);
+    f.cd -= dt;
+    if (!sees) return;
+    aimPose(m);
+    if (f.cd > 0) return;
+    f.cd = f === boss ? 0.45 : 1.1 + Math.random() * 0.6;
+    shotSound(0, 0.4); tracer(m.position, target.x, target.z);
+    if (Math.random() > 0.45) return;
+    if (mate) { mate.hp -= 9; if (mate.hp <= 0) { mate.dead = 8; mate.mesh.rotation.x = -Math.PI / 2; mate.mesh.position.y = 0.25; s.crew--; } }
+    else damage(f === boss ? 9 : 6);
+  }
+
+  function crewAI(dt, c, i, pos) {
+    const m = c.mesh;
+    m.visible = !player.car;
+    if (player.car) { m.position.set(pos.x, 0, pos.z); return; }
+    const enemy = foes.find((f) => !f.dead && f.mesh.position.distanceTo(m.position) < 24 && clear(m.position, f.mesh.position));
+    const gx = pos.x + Math.cos(i * 2.1) * 3, gz = pos.z + Math.sin(i * 2.1) * 3;
+    const d = Math.hypot(gx - m.position.x, gz - m.position.z);
+    if (d > 45) m.position.set(gx, 0, gz);
+    if (d > 2) {
+      m.rotation.y = Math.atan2(gx - m.position.x, gz - m.position.z);
+      const speed = d > 8 ? 11 : 6;
+      m.position.x += Math.sin(m.rotation.y) * speed * dt; m.position.z += Math.cos(m.rotation.y) * speed * dt;
+      collide(m.position, 0.5);
+      c.phase = (c.phase || 0) + dt * speed * 2; walk(m, c.phase);
+    } else walk(m, 0);
+    c.cd -= dt;
+    if (!enemy) return;
+    m.rotation.y = Math.atan2(enemy.mesh.position.x - m.position.x, enemy.mesh.position.z - m.position.z);
+    aimPose(m);
+    if (c.cd > 0) return;
+    c.cd = 0.9; shotSound(0, 0.3); tracer(m.position, enemy.mesh.position.x, enemy.mesh.position.z);
+    if (Math.random() < 0.6) hurt(enemy, 22);
+  }
+
+  const remove = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
+  function despawn() {
+    for (let i = foes.length - 1; i >= 0; i--) if (foes[i] !== boss) remove(foes, i);
+    activeTurf = -1;
+  }
+
+  function hire() {
+    const c = actor(player.mesh.position.x + 2, player.mesh.position.z + 2, '#c77dff', 'crew', 120);
+    crew.push(c);
+  }
+
+  function update(dt, pos) {
+    cooldown -= dt; hurtAgo += dt;
+    if (hurtAgo > 6 && s.hp < 100) s.hp = Math.min(100, s.hp + 6 * dt);
+    for (const t of tracers) if (t.l.visible && (t.t -= dt) <= 0) t.l.visible = false;
+
+    // policiais a pé a partir de duas estrelas
+    const wanted = api.wanted(), need = wanted >= 2 ? Math.min(8, wanted * 2 - 2) : 0;
+    const officers = foes.filter((f) => f.type === 'cop' && !f.dead);
+    if (officers.length < need && (s.copTimer = (s.copTimer || 0) - dt) <= 0) {
+      s.copTimer = 2.5;
+      const a = Math.random() * Math.PI * 2;
+      const c = actor(pos.x + Math.cos(a) * 34, pos.z + Math.sin(a) * 34, '#1d4e89', 'cop', 70);
+      foes.push(c);
+    }
+    if (!wanted) for (let i = foes.length - 1; i >= 0; i--) if (foes[i].type === 'cop' && !foes[i].dead) remove(foes, i);
+
+    // territórios
+    TURFS.forEach((t, i) => {
+      const d = Math.hypot(pos.x - t.x, pos.z - t.z);
+      if (!s.turf.has(i) && activeTurf < 0 && d < t.r) {
+        activeTurf = i; say(`Área rival: ${t.name}`, 2);
+        for (let k = 0; k < t.men; k++) {
+          const a = (k / t.men) * Math.PI * 2;
+          foes.push(actor(t.x + Math.cos(a) * t.r * 0.55, t.z + Math.sin(a) * 9, t.gang, 'foe', 70));
+        }
+      }
+      if (activeTurf !== i) return;
+      if (!foes.some((f) => f.type === 'foe' && !f.dead)) {
+        s.turf.add(i); activeTurf = -1; gain(300); api.pay(1000);
+        say(`Território conquistado: ${t.name}`, 3); api.save();
+      } else if (d > t.r + 70) despawn();
+    });
+
+    for (let i = foes.length - 1; i >= 0; i--) {
+      const f = foes[i];
+      if (f.dead) { if ((f.dead -= dt) <= 0) remove(foes, i); continue; }
+      const car = player.car;
+      if (car && Math.abs(car.v) > 8 && car.pos.distanceTo(f.mesh.position) < 2) { hurt(f, 100); continue; }
+      enemyAI(dt, f, pos);
+    }
+    for (let i = crew.length - 1; i >= 0; i--) {
+      const c = crew[i];
+      if (c.dead) { if ((c.dead -= dt) <= 0) remove(crew, i); continue; }
+      crewAI(dt, c, i, pos);
+    }
+    for (const p of people) {
+      if (p.dead && (p.dead -= dt) <= 0) { p.dead = 0; p.hp = 60; p.mesh.rotation.x = 0; p.t = Math.random(); }
+    }
+
+    income += dt;
+    if (income >= INCOME_EVERY) {
+      income = 0;
+      const total = [...s.owned].reduce((a, i) => a + Math.round(BUSINESSES[i].price * 0.05), 0) + s.turf.size * 200;
+      if (total) { api.pay(total); say(`Faturamento: +R$ ${total}`, 2); }
+    }
+  }
+
+  // ---------- menus ----------
+  const near = (x, z) => Math.hypot(player.mesh.position.x - x, player.mesh.position.z - z) < 4;
+  function buy(price, then) {
+    if (api.money() < price) return say('Dinheiro insuficiente', 1.5);
+    api.pay(-price); then(); beep(700); api.save();
+  }
+  // devolve o menu do lugar onde o jogador está, se houver
+  function menu() {
+    if (player.car) return null;
+    if (ARMORIES.some(([x, z]) => near(x, z))) return ['Armaria', [
+      ...WEAPONS.map((w, i) => {
+        const has = s.ammo[i] !== undefined, price = has ? Math.round(w.price * 0.25) : w.price;
+        return [`${has ? 'Munição: ' : ''}${w.name} — R$ ${price}`, () => buy(price, () => { s.ammo[i] = (s.ammo[i] || 0) + w.ammo; s.weapon = i; giveGun(player.mesh); })];
+      }),
+      ['Colete — R$ 1000', () => buy(1000, () => (s.armor = 100))],
+    ]];
+    if (HQS.some(([x, z]) => near(x, z))) {
+      const r = rank(), nextRank = RANKS[r + 1];
+      return [`Sede da Família · ${RANKS[r].name}${nextRank ? ` (${s.respect}/${nextRank.at} respeito)` : ''}`, [
+        [`Recrutar capanga (${s.crew}/${RANKS[r].crew}) — R$ 500`, () => (s.crew < RANKS[r].crew ? buy(500, () => { s.crew++; hire(); }) : say('Suba de cargo para ter mais capangas', 2))],
+        ['Descansar e curar — R$ 100', () => buy(100, () => (s.hp = 100))],
+      ]];
+    }
+    const i = BUSINESSES.findIndex((b) => near(b.x, b.z));
+    if (i < 0) return null;
+    const b = BUSINESSES[i], gainText = `rende R$ ${Math.round(b.price * 0.05)} a cada ${INCOME_EVERY}s`;
+    if (s.owned.has(i)) return [`${b.name} é sua: ${gainText}`, []];
+    if (rank() < b.rank) return [`${b.name}: exige o cargo de ${RANKS[b.rank].name}`, []];
+    return [`${b.name}: ${gainText}`, [[`Comprar empresa — R$ ${b.price}`, () => buy(b.price, () => { s.owned.add(i); gain(150); say(`${b.name} agora é sua`, 2); })]]];
+  }
+
+  return {
+    state: s, foes, crew, update, shoot, hurt, menu, gain, rank,
+    switchWeapon() {
+      const have = Object.keys(s.ammo).map(Number).sort();
+      if (!have.length) return say('Compre uma arma na armaria', 1.5);
+      s.weapon = have[(have.indexOf(s.weapon) + 1) % have.length];
+      say(WEAPONS[s.weapon].name, 0.8);
+    },
+    spawnBoss(x, z) {
+      if (boss) { const i = foes.indexOf(boss); if (i >= 0) remove(foes, i); }
+      boss = actor(x, z, '#b00020', 'boss', 400); boss.mesh.scale.setScalar(1.2); foes.push(boss); bossDown = false;
+    },
+    bossDead: () => bossDown,
+    hud() {
+      const w = WEAPONS[s.weapon];
+      return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${s.ammo[s.weapon]}` : 'Desarmado'}<br>${RANKS[rank()].name}${s.crew ? ` · capangas ${s.crew}` : ''}`;
+    },
+    data: () => ({ ammo: s.ammo, weapon: s.weapon, armor: s.armor, respect: s.respect, owned: [...s.owned], turf: [...s.turf], crew: s.crew }),
+    restore(d = {}) {
+      despawn();
+      while (crew.length) remove(crew, 0);
+      while (foes.length) remove(foes, 0);
+      boss = null; bossDown = false;
+      Object.assign(s, { hp: 100, armor: d.armor || 0, ammo: { ...d.ammo }, weapon: d.weapon ?? -1, respect: d.respect || 0, owned: new Set(d.owned), turf: new Set(d.turf), crew: d.crew || 0 });
+      for (let i = 0; i < s.crew; i++) hire();
+      if (s.weapon >= 0) giveGun(player.mesh);
+    },
+  };
+}

@@ -1,7 +1,9 @@
 // Cenário: Rio (x ≈ 0), rodovia e São Paulo (x ≈ 900). Unidades em metros, +z é o sul.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ground } from './terrain.js';
 import { makeMaterials, waterNormals } from './textures.js';
+import { dressStreets, shopSigns, addStreetMeshes } from './street.js';
 
 export const ROAD = 14;
 export const RIO_X = [-300, -225, -150, -75, 0, 75, 150], RIO_Z = [-120, -40, 40, 110];
@@ -30,7 +32,17 @@ function add(geo, color, x, y, z, tex = 'plain') {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   (parts[tex] ||= []).push(g);
 }
-const box = (x, z, w, h, d, color, y = 0, tex) => add(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, tex);
+const box = (x, z, w, h, d, color, y = 0, tex) => add(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2 + lift, z, tex);
+let lift = 0;   // altura do terreno sob a casa que está sendo montada
+
+function slope(x0, x1, z0, z1) {
+  const w = x1 - x0 + 24, d = z1 - z0 + 14;
+  const geo = new THREE.PlaneGeometry(w, d, Math.ceil(w / 4), Math.ceil(d / 4)).rotateX(-Math.PI / 2);
+  const cx = (x0 + x1) / 2, cz = z1 - d / 2, p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i) + cx, p.getZ(i) + cz) + 0.12);
+  geo.computeVertexNormals();
+  add(geo, '#a39383', cx, 0, cz, 'sand');
+}
 function solid(x, z, w, d) { solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
 
 function road(x0, z0, x1, z1) {
@@ -62,8 +74,22 @@ function building(x, z, w, h, d, color, tex) {
   box(x, z, w + 0.2, 0.5, d + 0.2, '#6d6a66', 0.2);       // rodapé
   box(x - w * 0.18, z, w * 0.3, 1.8, d * 0.3, '#8a8f94', h + 0.35);
   add(new THREE.CylinderGeometry(1, 1, 1.8, 12), tex === 'home' ? '#3a6ea5' : '#9aa0a6', x + w * 0.22, h + 1.3, z - d * 0.15);
-  if (tex === 'home')                                     // toldo nas lojas
-    for (const s of [-1, 1]) box(x, z + s * (d / 2 + 0.6), w * 0.7, 0.2, 1.2, pick(['#b23a48', '#2a6f4f', '#e09f3e']), 2.9);
+  for (const s of [-1, 1]) {
+    const face = z + s * (d / 2 + 0.04);
+    box(x, face, w - 1.2, 2.7, 0.1, '#1c2a35', 0.25);                  // vitrine
+    for (let px = -w / 2 + 1.4; px < w / 2 - 1; px += 3.2) box(x + px, face + s * 0.07, 0.14, 2.7, 0.06, '#d9d6cf', 0.25);
+    box(x - w * 0.22, face + s * 0.1, 1.5, 2.4, 0.08, pick(['#5b3a29', '#24405c', '#3c3c3c']), 0.25);  // porta
+    if (tex !== 'home') { box(x, face + s * 0.9, w * 0.45, 0.18, 1.8, '#40464d', 3.1); continue; }
+    box(x + w * 0.1, z + s * (d / 2 + 0.6), w * 0.55, 0.16, 1.2, pick(['#b23a48', '#2a6f4f', '#e09f3e']), 2.95);
+    for (let y = 7.2; y < h - 1; y += 3.6)                             // varandas
+      for (const bx of [-w / 4, w / 4]) {
+        box(x + bx, z + s * (d / 2 + 0.45), 3.2, 0.14, 0.9, '#d8d3c8', y);
+        box(x + bx, z + s * (d / 2 + 0.87), 3.2, 0.08, 0.06, '#33383d', y + 1);
+        for (let k = -1.5; k <= 1.5; k += 0.5) box(x + bx + k, z + s * (d / 2 + 0.87), 0.05, 0.9, 0.05, '#33383d', y + 0.12);
+      }
+  }
+  if (tex === 'home' && w > 6) shopSigns(x, z, w, d, rnd);
+  if (rnd() < 0.5) box(x + w * 0.1, z + d * 0.2, 0.12, 6, 0.12, '#444', h + 0.35);   // antena
   solid(x, z, w, d);
 }
 
@@ -172,7 +198,8 @@ function buildRio() {
     add(new THREE.ConeGeometry(1.8, 0.8, 8), c, x, 2.5, z);
   }
   // morros com casinhas e o rochedo na baía
-  for (const [x, z, r, h] of [[-160, -240, 80, 75], [-30, -265, 100, 105], [110, -235, 75, 62], [-420, -40, 80, 85], [-330, -250, 90, 90]]) {
+  favela(-290, -90, -222, -136);
+  for (const [x, z, r, h] of [[-190, -330, 100, 90], [-30, -300, 100, 105], [110, -250, 75, 62], [-430, -40, 80, 85], [-360, -290, 90, 90]]) {
     add(new THREE.ConeGeometry(r, h, 9), '#3c7a47', x, h / 2, z, 'grass');
     for (let k = 0; k < 70; k++) {
       const a = rnd() * Math.PI * 2, t = rnd() * 0.45, rr = r * (1 - t);
@@ -187,10 +214,17 @@ function buildHighway() {
   road(150, -40, 750, -40);
   const a = nodes.find((n) => n.x === 150 && n.z === -40), b = nodes.find((n) => n.x === 750 && n.z === -40);
   a.next.push(b); b.next.push(a);
-  for (let x = 190; x < 720; x += 14) for (const s of [-1, 1]) if (rnd() > 0.35) tree(x, -40 + s * (14 + rnd() * 30), false);
+  for (let x = 190; x < 720; x += 14) for (const s of [-1, 1]) {
+    const z = -40 + s * (14 + rnd() * 30);
+    const used = (z > 0 && ((x > 180 && x < 430) || (x > 450 && x < 700))) || (x > 555 && x < 700 && z < -55) || Math.abs(x - 240) < 9 || Math.abs(x - 510) < 9;
+    if (rnd() > 0.35 && !used) tree(x, z, false);
+  }
+  favela(570, 690, -142, -58);
+  airport(200, '#1b7f3b');
+  airport(470, '#c0392b');
   for (let x = 250; x < 700; x += 160) {
-    add(new THREE.ConeGeometry(70, 45 + rnd() * 30, 8), '#587f4a', x, 25, -190);
-    add(new THREE.ConeGeometry(60, 35 + rnd() * 30, 8), '#6b8f58', x + 60, 20, 130);
+    add(new THREE.ConeGeometry(70, 45 + rnd() * 30, 8), '#587f4a', x, 25, -290);
+    add(new THREE.ConeGeometry(60, 35 + rnd() * 30, 8), '#6b8f58', x + 60, 20, 280);
   }
   for (const [x, c] of [[195, '#1b7f3b'], [705, '#1b7f3b']]) {
     for (const s of [-1, 1]) { box(x, -40 + s * 9, 0.6, 7, 0.6, '#999'); solid(x, -40 + s * 9, 0.6, 0.6); }
@@ -235,10 +269,116 @@ function buildSP() {
   gate(1125, -110); gate(1125, -10);
 }
 
+// morro: casas empilhadas, tijolo aparente, laje, caixa-d'água, varal e antena
+function favela(x0, x1, z0, z1) {
+  const paints = ['#c8674a', '#d9a05b', '#5f9ea0', '#e8d8b0', '#8fb573', '#b5728f', '#6f8fc2', '#d9d5cc'];
+  const cloth = ['#e63946', '#f1faee', '#457b9d', '#ffd23f', '#2a9d8f'];
+  let row = 0;
+  for (let z = z0 + 4; z <= z1 - 4; z += 9.5, row++)
+    for (let x = x0 + 4; x <= x1 - 4; x += 9) {
+      if (rnd() < 0.08) continue;
+      lift = 0;
+      const back = (z1 - z) / (z1 - z0), floors = 1 + Math.floor(rnd() * 1.6 + back * 3);
+      let y = 0.15, w = 6.2 + rnd() * 1.4, d = 6.2 + rnd() * 1.4, ox = 0, oz = 0;
+      solid(x, z, w, d);
+      lift = ground(x, z);
+      if (row % 2) box(x + 4.5, z, 3.6, 0.04, 0.04, '#222', 3.6);
+      box(x, z, w, 3, d, '#8a8178', -3);                        // arrimo
+      for (let f = 0; f < floors; f++) {
+        const raw = rnd() < 0.55;                                   // reboco ainda por fazer
+        const cx = x + ox, cz = z + oz, front = cz + d / 2;
+        box(cx, cz, w, 2.9, d, raw ? '#ffffff' : pick(paints), y, raw ? 'brick' : 'plain');
+        box(cx, cz, w + 0.35, 0.22, d + 0.35, '#9b968d', y + 2.9);       // laje
+        for (const k of [-1.7, 1.7]) {                                   // janelas com grade
+          box(cx + k, front + 0.03, 1.2, 1.1, 0.06, '#26333d', y + 1.1);
+          for (let g = -0.4; g <= 0.4; g += 0.4) box(cx + k + g, front + 0.08, 0.04, 1.1, 0.03, '#cfd2d4', y + 1.1);
+          box(cx + k, front + 0.08, 1.35, 0.09, 0.14, '#cfcac0', y + 1);
+        }
+        if (f === 0) box(cx, front + 0.04, 1, 2.1, 0.08, pick(['#5b3a29', '#1f6f8b', '#7a1f1f', '#2f4f2f']), y);
+        else if (rnd() < 0.35) for (let k = -2.2; k <= 2.2; k += 0.75) {  // roupa no varal
+          box(cx + k, front + 0.55, 0.55, 0.7 + rnd() * 0.3, 0.04, pick(cloth), y + 1.2);
+          box(cx + k, front + 0.55, 0.78, 0.02, 0.02, '#333', y + 2.15);
+        }
+        box(cx + w / 2 + 0.03, cz, 0.06, 1.1, 1.1, '#26333d', y + 1.1);
+        y += 3.1; ox += rnd() - 0.5; oz += rnd() - 0.5; w *= 0.96; d *= 0.96;
+      }
+      const tx = x + ox, tz = z + oz;
+      if (rnd() < 0.45) {                                            // puxadinho em balanço
+        const s = rnd() < 0.5 ? -1 : 1, py = y - 3.1;
+        box(tx + s * (w / 2 + 0.9), tz, 1.9, 2.5, d * 0.7, '#ffffff', py, 'brick');
+        box(tx + s * (w / 2 + 0.9), tz, 2.2, 0.15, d * 0.7 + 0.3, '#9aa0a4', py + 2.5);
+        box(tx + s * (w / 2 + 0.9), tz + d * 0.35 + 0.03, 0.9, 0.8, 0.06, '#26333d', py + 1);
+      }
+      const roof = rnd();
+      if (roof < 0.22) {                                             // telha de barro
+        for (const s of [-1, 1])
+          add(new THREE.BoxGeometry(w + 0.5, 0.14, d * 0.62).rotateX(s * 0.42), pick(['#b5532f', '#9c4527']), tx, y + lift + 0.65, tz + s * d * 0.26);
+        continue;
+      }
+      if (roof < 0.42) {                                             // telha de zinco com pedras em cima
+        add(new THREE.BoxGeometry(w + 0.6, 0.08, d + 0.6).rotateX(0.13), '#8f979c', tx, y + lift + 0.45, tz);
+        for (let k = -2; k <= 2; k += 2) box(tx + k, tz + k * 0.4, 0.5, 0.3, 0.4, '#77706a', y + 0.45);
+        continue;
+      }
+      add(new THREE.CylinderGeometry(0.85, 0.75, 1.1, 12), '#2e78c2', tx + 1.2, y + lift + 0.55, tz - 1.2);
+      add(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 12), '#245f9c', tx + 1.2, y + lift + 1.16, tz - 1.2);
+      if (rnd() < 0.5) for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])   // vergalhão esperando mais um andar
+        box(tx + cx * w / 2.2, tz + cz * d / 2.2, 0.07, 1.3, 0.07, '#7a4a2a', y);
+      else add(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3).rotateX(1.1), '#d8dbde', tx - 1.5, y + lift + 0.3, tz + 1);
+    }
+  lift = 0;
+  slope(x0, x1, z0, z1);
+  // escadarias nas vielas
+  for (let x = x0 + 8.5; x < x1 - 4; x += 27)
+    for (let z = z1; z > z0; z -= 1.1) box(x, z, 2.4, 0.22, 0.75, '#d8d2c6', ground(x, z) + 0.08);
+}
+
+export function plane(color, scale = 1) {
+  const list = [];
+  const piece = (geo, c, x, y, z) => list.push({ geo: geo.scale(scale, scale, scale), c, x: x * scale, y: y * scale, z: z * scale });
+  piece(new THREE.CylinderGeometry(2, 2, 24, 16).rotateZ(Math.PI / 2), '#f2f4f6', 0, 4, 0);
+  piece(new THREE.SphereGeometry(2, 16, 10).scale(1.8, 1, 1), '#f2f4f6', 12, 4, 0);
+  piece(new THREE.ConeGeometry(2, 8, 16).rotateZ(Math.PI / 2), '#f2f4f6', -16, 4, 0);
+  piece(new THREE.BoxGeometry(5, 0.4, 30), '#cfd6dd', 0, 3.4, 0);
+  piece(new THREE.BoxGeometry(3, 0.3, 11), '#cfd6dd', -15, 4.4, 0);
+  piece(new THREE.BoxGeometry(4, 6, 0.4).rotateZ(0.35), color, -16, 7.5, 0);
+  piece(new THREE.BoxGeometry(22, 0.5, 4.06), color, 0, 4, 0);
+  piece(new THREE.BoxGeometry(1.2, 0.8, 3.9), '#1d2c3a', 13, 4.9, 0);
+  for (const s of [-1, 1]) piece(new THREE.CylinderGeometry(1, 1, 3.5, 12).rotateZ(Math.PI / 2), '#8a929a', 1, 2.4, s * 7);
+  for (const [x, z] of [[9, 0], [-2, 2], [-2, -2]]) piece(new THREE.CylinderGeometry(0.6, 0.6, 0.6, 10).rotateX(Math.PI / 2), '#111', x, 0.6, z);
+  return list;
+}
+
+export const AIRPORTS = [{ name: 'Aeroporto do Rio', x: 260, z: 35 }, { name: 'Aeroporto de São Paulo', x: 560, z: 35 }];
+
+function airport(x0, color) {
+  const cx = x0 + 100;
+  box(cx, 75, 220, 0.14, 120, '#9aa0a6', 0, 'walk');
+  box(cx + 5, 105, 250, 0.18, 26, '#3b3e43', 0, 'asphalt');            // pista
+  for (let x = x0 - 10; x < x0 + 220; x += 14) box(x, 105, 7, 0.02, 0.8, '#fff', 0.19);
+  road(x0 + 40, -40, x0 + 40, 30);
+  building(x0 + 90, 40, 52, 10.8, 16, '#e4e8ec', 'tower');              // terminal
+  box(x0 + 90, 30, 40, 0.3, 5, '#2f6f9f', 3.4);
+  add(new THREE.CylinderGeometry(2.2, 3, 26, 14), '#d9dde1', x0 + 150, 13, 40);
+  add(new THREE.CylinderGeometry(5, 3.5, 4, 8), '#24405c', x0 + 150, 28, 40);
+  solid(x0 + 150, 40, 6, 6);
+  for (const [px, pz] of [[x0 + 60, 72], [x0 + 140, 72]]) {
+    for (const p of plane(color)) add(p.geo, p.c, px + p.x, p.y, pz + p.z);
+    solid(px, pz, 30, 4.5);
+  }
+}
+
+const RIO_NAMES = ['R. das Palmeiras', 'Av. Atlântida', 'R. do Samba', 'R. da Lapinha', 'Trav. do Chorinho', 'Av. Guanabara'];
+const SP_NAMES = ['Av. Paulicéia', 'R. da Garoa', 'R. Ipê Amarelo', 'Av. dos Bandeiras', 'R. Augustina', 'R. do Comércio'];
+
 export function buildWorld(scene) {
   box(400, -92.5, 2200, 1, 515, '#6f8f5a', -1.02, 'grass');
   box(850, 240, 1300, 1, 150, '#6f8f5a', -1.02, 'grass');
   buildRio(); buildSP(); buildHighway();
+  const tools = { box, add, solid, rnd, road: ROAD };
+  dressStreets({ ...tools, xs: RIO_X, zs: RIO_Z, names: RIO_NAMES });
+  dressStreets({ ...tools, xs: SP_X, zs: SP_Z, names: SP_NAMES });
+  addStreetMeshes(scene);
   const materials = makeMaterials();
   for (const [name, list] of Object.entries(parts)) {
     const { mat, u, v } = materials[name];
@@ -250,9 +390,23 @@ export function buildWorld(scene) {
   }
   const normals = waterNormals();
   normals.repeat.set(60, 16);
+  // um avião que decola e pousa em cada ciclo
+  const jet = new THREE.Group();
+  for (const p of plane('#2266cc')) {
+    const m = new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.4, metalness: 0.3 }));
+    m.position.set(p.x, p.y, p.z); jet.add(m);
+  }
+  scene.add(jet);
+  let flight = 0;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 260).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: '#0e6b86', roughness: 0.12, metalness: 0.35, normalMap: normals }));
   sea.position.set(-100, -0.2, 294);
   scene.add(sea);
-  return (dt) => { normals.offset.x += dt * 0.02; normals.offset.y += dt * 0.035; };
+  return (dt) => {
+    normals.offset.x += dt * 0.02; normals.offset.y += dt * 0.035;
+    flight = (flight + dt / 40) % 1;
+    const k = Math.max(0, flight - 0.3);
+    jet.position.set(180 + flight * 400 + k * k * 900, k * k * 260, 105);
+    jet.rotation.z = Math.min(0.3, k * 0.9);
+  };
 }

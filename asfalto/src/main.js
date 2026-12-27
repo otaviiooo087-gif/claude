@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { buildWorld, nodes, roads, solids, rnd, ROAD } from './world.js';
 import { Vehicle, makePerson, walk, collide } from './actors.js';
 import { makeSky, SUN_DIR } from './sky.js';
-import { initAudio, updateAudio, toggleMusic, beep } from './audio.js';
+import { initAudio, updateAudio, toggleMusic, beep, shotSound } from './audio.js';
+import { spots, bumps } from './street.js';
+import { SHOP_ITEMS } from './shops.js';
+import { ground } from './terrain.js';
+import { createRomance } from './romance.js';
+import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -48,7 +53,7 @@ const rain = new THREE.Points(new THREE.BufferGeometry().setAttribute('position'
 scene.add(rain);
 
 // ---------- personagens e veículos ----------
-const player = { mesh: makePerson('#2a9d8f'), h: Math.PI / 2, car: null, phase: 0 };
+const player = { mesh: makePerson('#2a9d8f', '#2b2d42', '#c68863', { female: false }), h: Math.PI / 2, car: null, phase: 0 };
 player.mesh.position.set(-45, 0, 46); scene.add(player.mesh);
 const parked = [
   new Vehicle(scene, 'car', -30, 45, Math.PI / 2, '#c1121f'),
@@ -61,26 +66,29 @@ const parked = [
 
 const traffic = [];
 const colors = ['#457b9d', '#6a994e', '#9d4edd', '#343a40', '#e5e5e5', '#bc4749'];
-for (let i = 0; i < 38; i++) {
+// cores de carro mais comuns nas ruas daqui
+const paints = ['#f4f4f2', '#b9bec3', '#1c1e21', '#f4f4f2', '#a4161a', '#6c757d', '#1d4e89', '#b9bec3'];
+for (let i = 0; i < 64; i++) {
   const sp = i % 2 === 0;
   const pool = nodes.filter((n) => (n.x > 500) === sp);
   const from = pool[Math.floor(rnd() * pool.length)], to = from.next[Math.floor(rnd() * from.next.length)];
-  const kind = sp && i % 6 === 0 ? 'moto' : i % 5 === 0 ? 'taxi' : 'car';
+  const kind = i % 9 === 4 ? 'bus' : sp && i % 6 === 0 ? 'moto' : i % 5 === 0 ? 'taxi' : 'car';
   const t = 0.25 + rnd() * 0.5;
-  const c = new Vehicle(scene, kind, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 0, colors[i % 6]);
+  const c = new Vehicle(scene, kind, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 0, kind === 'bus' || kind === 'moto' ? colors[i % 6] : paints[i % 8]);
   if (c.rider) c.rider.visible = true;
-  Object.assign(c, { from, to, cruise: kind === 'moto' ? 16 : 9 + rnd() * 4 });
+  Object.assign(c, { from, to, cruise: kind === 'moto' ? 16 : kind === 'bus' ? 8 : 9 + rnd() * 4 });
   traffic.push(c);
 }
 
 const people = [];
-for (let i = 0; i < 90; i++) {
+const SKINS = ['#c68863', '#8d5524', '#e0ac69', '#5c3a21'];
+for (let i = 0; i < 120; i++) {
   const sp = i % 2 === 0;
   const pool = nodes.filter((n) => (n.x > 500) === sp);
   const a = pool[Math.floor(rnd() * pool.length)], b = a.next.find((n) => Math.abs(n.x - a.x) < 200);
   const side = (rnd() < 0.5 ? -1 : 1) * (ROAD / 2 + 2), horiz = a.z === b.z;
   const p = {
-    mesh: makePerson(colors[i % 6], sp ? '#222' : '#e9c46a', ['#c68863', '#8d5524', '#e0ac69', '#5c3a21'][i % 4]),
+    mesh: makePerson(colors[(i * 5) % 6], sp ? '#222' : ['#e9c46a', '#33415c', '#8d99ae'][i % 3], SKINS[i % 4], { female: i % 4 < 2 }),
     a: { x: a.x + (horiz ? 0 : side), z: a.z + (horiz ? side : 0) },
     b: { x: b.x + (horiz ? 0 : side), z: b.z + (horiz ? side : 0) },
     t: rnd(), dir: 1, speed: 1.2 + rnd(), down: 0,
@@ -88,7 +96,27 @@ for (let i = 0; i < 90; i++) {
   scene.add(p.mesh); people.push(p);
 }
 
+// calçadão e areia: gente de praia
+// e moradores circulando nas vielas do morro
+for (let i = 0; i < 44; i++) {
+  const beach = i < 26, x = beach ? -320 + i * 19 : -285 + (i - 26) * 11;
+  const z = beach ? (i % 3 ? 130 + (i % 5) * 4 : 119) : -217.25 + (i % 8) * 9.5;
+  const p = {
+    mesh: makePerson(colors[i % 6], beach ? ['#d62828', '#1d3557', '#2a9d8f', '#111'][i % 4] : '#394053', SKINS[(i * 3) % 4], { female: i % 2 === 0, beach }),
+    a: { x: x - 8, z }, b: { x: x + 8, z }, t: rnd(), dir: 1, speed: 0.8 + rnd(), down: 0,
+  };
+  scene.add(p.mesh); people.push(p);
+}
+
 const cops = [];
+
+const crime = createCrime({
+  scene, player, people, say, beep, shotSound,
+  api: {
+    money: () => money, pay: (n) => (money += n), wanted: () => wanted, addWanted: (n) => n && addWanted(n),
+    save: () => save(), die: () => respawn(Math.round(money * 0.1)),
+  },
+});
 
 // ---------- missões ----------
 const MISSIONS = [
@@ -105,6 +133,15 @@ const MISSIONS = [
   { text: 'Volte ao Rio e busque a mala no porto', x: -300, z: 75, pay: 1200 },
   { text: 'Leve a mala até o estádio carioca', x: -225, z: 0, pay: 1000 },
   { text: 'Era uma armadilha! Despiste a polícia', pay: 3000, wanted: 3, done: () => wanted === 0, end: 'Fim do capítulo 2!' },
+  { text: 'Capítulo 3 — A Família: compre uma arma na armaria (E)', x: -112, z: 32, pay: 500, done: () => crime.state.weapon >= 0 },
+  { text: 'Tome o Porto dos Corvos (F atira)', x: -225, z: 75, pay: 1000, done: () => crime.state.turf.has(0) },
+  { text: 'Abra seu império: compre uma empresa', x: -37, z: 32, pay: 500, done: () => crime.state.owned.size >= 1 },
+  { text: 'Vá à sede e recrute um capanga', x: -37, z: 48, pay: 500, done: () => crime.state.crew >= 1 },
+  { text: 'Tome a Favela do Morro', x: -190, z: -150, pay: 2000, done: () => crime.state.turf.has(1) },
+  { text: 'Elimine o gerente dos Corvos nos arcos', x: -37, z: -30, pay: 2500, boss: [-37, -18], done: () => crime.bossDead() },
+  { text: 'Expanda para SP: tome o Bairro Oriental', x: 1125, z: -40, pay: 3000, done: () => crime.state.turf.has(3) },
+  { text: 'Tome a área do Estádio Paulistano', x: 937, z: 120, pay: 3000, done: () => crime.state.turf.has(4) },
+  { text: 'Derrube o chefão do Sindicato no aeroporto de SP', x: 560, z: 60, pay: 10000, boss: [560, 55], done: () => crime.bossDead(), end: 'Você é o novo chefão!' },
 ];
 let mission = 0, step = 0, timer = 0, money = 0, wanted = 0, calm = 0, caught = 0, msgTime = 0;
 
@@ -122,6 +159,7 @@ function startMission(i) {
   if (marker.visible) placeMarker(m);
   timer = m.time || 0;
   if (m.wanted) wanted = m.wanted;
+  if (m.boss) crime.spawnBoss(...m.boss);
 }
 const target = (m) => (m.route ? m.route[step] : [m.x, m.z]);
 function placeMarker(m) { const [x, z] = target(m); marker.position.set(x, 15, z); }
@@ -143,7 +181,7 @@ function updateMission(dt, pos) {
   $('mission').textContent = text;
   if (!(m.done ? m.done() : near)) return;
   if (m.route && ++step < m.route.length) { beep(880); placeMarker(m); return; }
-  money += m.pay; beep(660); setTimeout(() => beep(990), 120);
+  money += m.pay; crime.gain(100); beep(660); setTimeout(() => beep(990), 120);
   say(m.end || 'Missão cumprida!' + (m.pay ? ` +R$ ${m.pay}` : ''), 3);
   startMission(mission + 1);
   save();
@@ -176,22 +214,100 @@ function updateCards(dt, pos) {
 }
 
 // ---------- progresso ----------
+const progress = () => ({ mission, money, cards: [...found], crime: crime.data(), love: romance.data() });
 const SAVE = 'asfalto-save';
 function load() {
   try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; }
 }
 function save() {
-  try { localStorage.setItem(SAVE, JSON.stringify({ mission, money, cards: [...found] })); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(SAVE, JSON.stringify(progress())); } catch { /* sem armazenamento */ }
 }
 
 // ---------- controles ----------
 const keys = {};
 let started = false;
 function press(code) {
-  if (code === 'KeyE') enterExit();
+  if (code === 'KeyE') interact();
+  if (code === 'KeyQ') crime.switchWeapon();
+  if (code === 'KeyP') (openAt ? closeMenu() : romance.phone());
+  if (/^Digit[1-9]$/.test(code)) $('menu').querySelectorAll('button')[code.slice(5) - 1]?.click();
+  if (code === 'Escape') closeMenu();
   if (code === 'KeyM') toggleMusic();
   if (code === 'KeyN') toggleBigMap();
 }
+let openAt = null;
+function closeMenu() { $('menu').style.display = 'none'; openAt = null; }
+function showMenu([title, options]) {
+  const box = $('menu');
+  box.innerHTML = `<b>${title}</b>`;
+  options.forEach(([label, action], i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1}. ${label}`;
+    b.onclick = () => { action(); if (openAt) showMenu(currentMenu()); b.blur(); };
+    box.append(b);
+  });
+  const x = document.createElement('button');
+  x.textContent = 'Fechar (Esc)'; x.onclick = closeMenu; box.append(x);
+  box.style.display = 'flex'; openAt = player.mesh.position.clone();
+}
+function airportMenu() {
+  const p = player.mesh.position;
+  const at = [290, 560].findIndex((x) => Math.hypot(p.x - x, p.z - 27) < 5);
+  if (player.car || at < 0) return null;
+  return [at ? 'Aeroporto de São Paulo' : 'Aeroporto do Rio', [[`Voar para ${at ? 'o Rio' : 'São Paulo'} — R$ 200`, () => {
+    if (money < 200) return say('Dinheiro insuficiente', 1.5);
+    money -= 200; wanted = 0; closeMenu(); first = true;
+    p.set(at ? 290 : 560, 0, 24); say(at ? 'Bem-vindo ao Rio' : 'Bem-vindo a São Paulo', 2.5);
+  }]]];
+}
+function shopEffect(fx, spot) {
+  const s = crime.state;
+  if (fx.hp) s.hp = Math.min(100, s.hp + fx.hp);
+  if (fx.boost) player.boost = fx.boost;
+  if (fx.hide) { wanted = Math.max(0, wanted - fx.hide); say('Ninguém te reconhece', 1.5); }
+  if (fx.ticket) {
+    const luck = Math.random(), prize = luck < 0.01 ? 2000 : luck < 0.12 ? 100 : 0;
+    money += prize; say(prize ? `Ganhou R$ ${prize}!` : 'Não foi dessa vez', 1.5);
+  }
+  if (fx.moto) {
+    parked.push(new Vehicle(scene, 'moto', spot.x + 3, spot.z, Math.PI / 2, '#2b9348'));
+    say('Sua moto chegou', 1.5); closeMenu();
+  }
+  if (fx.rally) {
+    crime.crew.forEach((c, i) => c.mesh.position.set(spot.x + i - 2, 0, spot.z));
+    say(crime.crew.length ? 'Capangas reunidos' : 'Você ainda não tem capangas', 1.5); closeMenu();
+  }
+}
+function shopMenu() {
+  const p = player.mesh.position;
+  const gap = (q) => Math.hypot(p.x - q.x, p.z - q.z) - (q.type === 'ORELHÃO' ? 1 : 0);
+  const spot = !player.car && spots.filter((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.6).sort((a, b) => gap(a) - gap(b))[0];
+  if (!spot) return null;
+  return [spot.type, SHOP_ITEMS[spot.type].map(([label, price, fx]) => [`${label}${price ? ` — R$ ${price}` : ''}`, () => {
+    if (money < price) return say('Dinheiro insuficiente', 1.5);
+    if (fx.turbo) {
+      if (!player.last) return say('Dirija um veículo antes', 1.5);
+      if (player.last.turbo) return say('Já está turbinado', 1.5);
+      player.last.turbo = true;
+      player.last.spec = { ...player.last.spec, top: player.last.spec.top * 1.3, acc: player.last.spec.acc * 1.3 };
+      say('Veículo turbinado!', 1.5);
+    }
+    money -= price; beep(700); shopEffect(fx, spot); save();
+  }])];
+}
+const placeMenu = () => (player.car ? null : romance.menu() || crime.menu() || airportMenu() || shopMenu());
+const romance = createRomance({
+  scene, player, say, beep, showMenu, closeMenu,
+  api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
+});
+const currentMenu = () => placeMenu() || ['', []];
+function interact() {
+  if (openAt) return closeMenu();
+  const m = placeMenu();
+  if (m) showMenu(m); else enterExit();
+}
+renderer.domElement.addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && started && (keys.Mouse = true));
+addEventListener('pointerup', (e) => e.pointerType === 'mouse' && (keys.Mouse = false));
 const toggleBigMap = () => document.body.classList.toggle('bigmap');
 $('map').onclick = $('bigmap').onclick = () => started && toggleBigMap();
 addEventListener('keydown', (e) => {
@@ -234,13 +350,13 @@ function enterExit() {
   if (!c) return;
   const i = traffic.indexOf(c);
   if (i >= 0) { traffic.splice(i, 1); parked.push(c); addWanted(1); }  // tomar carro na rua chama a polícia
-  player.car = c; player.mesh.visible = false;
+  player.car = player.last = c; player.mesh.visible = false;
   if (c.rider) c.rider.visible = true;
 }
 
 function addWanted(n) {
-  if (wanted < 3) say('Polícia na sua cola!', 1.5);
-  wanted = Math.min(3, wanted + n); calm = 0;
+  if (wanted < 5) say('Polícia na sua cola!', 1.5);
+  wanted = Math.min(5, wanted + n); calm = 0;
 }
 
 // ---------- simulação ----------
@@ -266,7 +382,8 @@ function updateTraffic(dt, target) {
       return p !== c.pos && f > 0 && f < 8 && Math.abs(ox * fz - oz * fx) < 1.8;
     });
     c.wait = blocked ? (c.wait || 0) + dt : 0;
-    const want = blocked && c.wait < 4 ? 0 : c.cruise;  // depois de um tempo, fura o bloqueio
+    const slow = bumps.some((b) => Math.abs(c.pos.x - b.x) < 5 && Math.abs(c.pos.z - b.z) < ROAD / 2);
+    const want = blocked && c.wait < 4 ? 0 : slow ? 4 : c.cruise;  // depois de um tempo, fura o bloqueio
     c.v += THREE.MathUtils.clamp(want - c.v, -30 * dt, 6 * dt);
     c.pos.x += fx * c.v * dt; c.pos.z += fz * c.v * dt;
     c.mesh.rotation.y = c.h;
@@ -277,6 +394,7 @@ function updatePeople(dt) {
   const car = player.car;
   for (const p of people) {
     const m = p.mesh;
+    if (p.dead) continue;
     if (p.down > 0) {
       p.down -= dt;
       if (p.down <= 0) m.rotation.x = 0;
@@ -289,17 +407,20 @@ function updatePeople(dt) {
     m.rotation.y = Math.atan2((p.b.x - p.a.x) * p.dir, (p.b.z - p.a.z) * p.dir);
     walk(m, (p.t * len) * 3);
     if (car && Math.abs(car.v) > 5 && car.pos.distanceTo(m.position) < 2) {
-      p.down = 5; m.rotation.x = -Math.PI / 2; m.position.y = 0.3; car.v *= 0.6; addWanted(1);
+      if (Math.abs(car.v) > 18) crime.hurt(p, 100);
+      else { p.down = 5; m.rotation.x = -Math.PI / 2; m.position.y = 0.3; addWanted(1); }
+      car.v *= 0.6;
     }
   }
 }
 
 function updatePolice(dt, pos) {
-  while (cops.length < wanted) {
+  const fleet = Math.min(4, wanted);
+  while (cops.length < fleet) {
     const spawn = nodes.map((n) => [Math.abs(Math.hypot(n.x - pos.x, n.z - pos.z) - 80), n]).sort((a, b) => a[0] - b[0])[cops.length][1];
     cops.push(new Vehicle(scene, 'police', spawn.x, spawn.z));
   }
-  while (cops.length > wanted) scene.remove(cops.pop().mesh);
+  while (cops.length > fleet) scene.remove(cops.pop().mesh);
   let close = Infinity;
   for (const c of cops) {
     const dist = c.pos.distanceTo(pos);
@@ -322,8 +443,12 @@ function updatePolice(dt, pos) {
 
 function arrest() {
   say('VOCÊ FOI PRESO', 3);
-  money = Math.max(0, money - 200); wanted = 0; caught = 0;
-  if (player.car) enterExit();
+  respawn(200);
+}
+
+function respawn(cost) {
+  money = Math.max(0, money - cost); wanted = 0; caught = 0; closeMenu();
+  if (player.car) { player.car.v = 0; enterExit(); }
   const sp = player.mesh.position.x > 500;
   player.mesh.position.set(sp ? 790 : -45, 0, 46);
   // a fuga precisa ser refeita
@@ -344,10 +469,14 @@ function updatePlayer(dt) {
       c.v *= 0.5;
     }
     if (impact > 18) say('Batida!', 0.8);
-    player.mesh.position.copy(c.pos);
+    const bump = bumps.some((b) => Math.abs(c.pos.x - b.x) < 1 && Math.abs(c.pos.z - b.z) < ROAD / 2);
+    if (bump && !c.onBump && Math.abs(c.v) > 9) { c.v *= 0.45; say('Lombada!', 0.7); }
+    c.onBump = bump; c.pos.y = ground(c.pos.x, c.pos.z) + (bump ? 0.14 : 0);
+    player.mesh.position.set(c.pos.x, 0, c.pos.z);
     return;
   }
-  const speed = down('ShiftLeft', 'ShiftRight') ? 11 : 6;
+  player.boost = Math.max(0, (player.boost || 0) - dt);
+  const speed = (down('ShiftLeft', 'ShiftRight') ? 11 : 6) * (player.boost ? 1.45 : 1);
   player.h -= steer * 2.8 * dt;
   const p = player.mesh.position;
   p.x += Math.sin(player.h) * gas * speed * dt;
@@ -356,6 +485,16 @@ function updatePlayer(dt) {
   player.mesh.rotation.y = player.h;
   player.phase += Math.abs(gas) * speed * dt * 2;
   walk(player.mesh, gas ? player.phase : 0);
+}
+
+// põe todo mundo na altura do terreno
+function settle() {
+  const lift = (m) => (m.position.y = ground(m.position.x, m.position.z));
+  lift(player.mesh);
+  for (const p of people) if (!p.dead && !(p.down > 0)) lift(p.mesh);
+  for (const a of [...crime.foes, ...crime.crew]) if (!a.dead) lift(a.mesh);
+  for (const c of [...cops, ...parked]) lift(c.mesh);
+  for (const g of romance.girls) lift(g);
 }
 
 // ---------- câmera, clima e HUD ----------
@@ -369,10 +508,11 @@ function updateCamera(dt) {
     const x = pos.x - Math.sin(h) * d, z = pos.z - Math.cos(h) * d;
     if (solids.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.x1 - b.x0 > 3)) { dist = Math.max(2.5, d - 0.5); break; }
   }
-  camPos.set(pos.x - Math.sin(h) * dist, c ? 5 : 4, pos.z - Math.cos(h) * dist);
+  camPos.set(pos.x - Math.sin(h) * dist, 0, pos.z - Math.cos(h) * dist);
+  camPos.y = Math.max(pos.y + (c ? 5 : 4), ground(camPos.x, camPos.z) + 3);
   camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 6));
   first = false;
-  look.set(pos.x, 1.8, pos.z);
+  look.set(pos.x, pos.y + 1.8, pos.z);
   camera.lookAt(look);
 }
 
@@ -411,10 +551,19 @@ function drawMap(map, pos, center, s) {
   };
   if (map === big) {
     map.fillStyle = '#fff'; map.font = '700 16px system-ui'; map.textAlign = 'center';
-    for (const [name, x, z] of [['RIO', -75, -150], ['RODOVIA', 450, -70], ['SÃO PAULO', 975, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 862, 0], ['oriental', 1125, -80], ['estádio', 937, 160]])
+    for (const [name, x, z] of [['RIO', -75, -150], ['RODOVIA', 450, -70], ['SÃO PAULO', 975, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 862, 0], ['oriental', 1125, -80], ['favela', -190, -180], ['aeroporto', 290, 60], ['aeroporto', 560, 60], ['estádio', 937, 160]])
       map.fillText(name, px(x), pz(z));
     cards.forEach((c, i) => !found.has(i) && dot(c.position.x, c.position.z, '#ff9f1c', 4));
   }
+  TURFS.forEach((t, i) => {
+    map.fillStyle = crime.state.turf.has(i) ? '#c77dff66' : '#ff3b3b44';
+    map.beginPath(); map.arc(px(t.x), pz(t.z), t.r * s, 0, 7); map.fill();
+  });
+  for (const [x, z] of ARMORIES) dot(x, z, '#ff6b6b');
+  for (const [x, z] of HQS) dot(x, z, '#c77dff');
+  for (const b of BUSINESSES) dot(b.x, b.z, '#7bed9f');
+  for (const f of crime.foes) if (!f.dead) dot(f.mesh.position.x, f.mesh.position.z, '#ff3b3b', 2);
+  for (const g of romance.girls) dot(g.position.x, g.position.z, '#ff5d8f', 3);
   for (const c of cops) dot(c.pos.x, c.pos.z, '#ff3b3b');
   if (marker.visible) dot(marker.position.x, marker.position.z, '#ffd23f', 5);
   dot(pos.x, pos.z, '#fff', 4);
@@ -446,12 +595,18 @@ function frame(now) {
     updatePolice(dt, pos);
     updateMission(dt, pos);
     updateCards(dt, pos);
+    if (keys.KeyF || keys.Mouse) crime.shoot();
+    crime.update(dt, pos);
+    romance.update(pos);
+    settle();
+    if (openAt && openAt.distanceTo(pos) > 3) closeMenu();
+    $('life').innerHTML = crime.hud();
     if (msgTime > 0 && (msgTime -= dt) <= 0) $('msg').textContent = '';
     $('money').textContent = `R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
     $('stars').textContent = '★'.repeat(wanted);
     $('speed').textContent = player.car ? `${Math.round(Math.abs(player.car.v) * 3.6)} km/h` : '';
     $('place').textContent = pos.x < 250 ? (pos.x < -225 ? 'Porto' : 'Rio de Janeiro') : pos.x > 700 ? 'São Paulo' : 'Rodovia';
-    $('hint').textContent = !player.car && nearest() ? 'Aperte E para entrar' : '';
+    $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
   updateCamera(dt);
   updateWeather(dt, pos);
@@ -462,19 +617,21 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 // mantém o progresso entre visitas e atualizações da página
-window.claude?.hot?.snapshot(() => ({ mission, money, cards: [...found] }));
+window.claude?.hot?.snapshot(progress);
 function boot(data) {
   const d = data?.mission !== undefined ? data : load();
   money = d?.money || 0;
   found.clear(); (d?.cards || []).forEach((i) => found.add(i));
+  crime.restore(d?.crime);
+  romance.restore(d?.love);
   startMission(d?.mission || 0);
   if (!d?.mission && !found.size) return;
   $('play').textContent = 'CONTINUAR';
   $('new').style.display = 'inline-block';
-  if (mission >= 5 && mission <= 10) player.mesh.position.set(855, 0, 34);
+  if ((mission >= 5 && mission <= 10) || mission >= 19) player.mesh.position.set(855, 0, 34);
 }
 $('new').onclick = () => {
-  money = 0; found.clear(); startMission(0); save();
+  money = 0; wanted = 0; found.clear(); crime.restore(); romance.restore(); startMission(0); save();
   player.mesh.position.set(-45, 0, 46);
   $('play').click();
 };
@@ -482,4 +639,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

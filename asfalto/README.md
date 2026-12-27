@@ -8,13 +8,18 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 | Tecla | Ação |
 |---|---|
 | W A S D / setas | andar e dirigir |
-| E | entrar e sair de veículo |
+| E | veículo, lojas e aeroporto |
+| F ou clique | atirar |
+| Q | trocar de arma |
+| P | celular (contatos e encontros) |
 | Shift | correr |
 | Espaço | freio de mão |
 | M | música |
 | N (ou toque no minimapa) | mapa grande |
 
-O jogo tem 2 capítulos de missões, 15 cartões-postais escondidos e salva o progresso no navegador.
+Bares, padarias, farmácias, barracas e outras lojas de rua vendem itens com efeito (E na porta), e os orelhões chamam moto ou capangas.
+
+O jogo tem 3 capítulos de missões (o último é o da máfia, com cargos, capangas, empresas e territórios), 15 cartões-postais escondidos e salva o progresso no navegador.
 
 No celular aparecem botões na tela.
 
