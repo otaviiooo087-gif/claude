@@ -6,6 +6,8 @@ import { initAudio, updateAudio, toggleMusic, beep, shotSound } from './audio.js
 import { spots, bumps } from './street.js';
 import { SHOP_ITEMS } from './shops.js';
 import { ground } from './terrain.js';
+import { loadSkins, updateSkins } from './skins.js';
+import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
 import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
@@ -53,8 +55,10 @@ const rain = new THREE.Points(new THREE.BufferGeometry().setAttribute('position'
 scene.add(rain);
 
 // ---------- personagens e veículos ----------
-const player = { mesh: makePerson('#2a9d8f', '#2b2d42', '#c68863', { female: false }), h: Math.PI / 2, car: null, phase: 0 };
+const player = { mesh: makePerson('#2a9d8f', '#2b2d42', '#8d5524', { female: false }), h: Math.PI / 2, car: null, phase: 0 };
+player.mesh.userData.look = 'Nando';
 player.mesh.position.set(-45, 0, 46); scene.add(player.mesh);
+loadSkins();
 const parked = [
   new Vehicle(scene, 'car', -30, 45, Math.PI / 2, '#c1121f'),
   new Vehicle(scene, 'moto', -37, -18, 0, '#3a86ff'),
@@ -62,6 +66,7 @@ const parked = [
   new Vehicle(scene, 'moto', 862, 32, Math.PI / 2, '#ffbe0b'),
   new Vehicle(scene, 'taxi', 945, 45, Math.PI / 2),
   new Vehicle(scene, 'car', -230, 105, 0, '#3a0ca3'),
+  new Vehicle(scene, 'boat', -56.2, 172, 0, '#d62828'),
 ];
 
 const traffic = [];
@@ -339,6 +344,12 @@ function enterExit() {
   if (player.car) {
     const c = player.car;
     if (Math.abs(c.v) > 6) return say('Freie para sair', 1.2);
+    if (c.kind === 'boat') {                                       // só desce no píer
+      if (Math.abs(c.pos.x - PIER.x) > 6 || c.pos.z > PIER.end + 2) return say('Encoste no píer para descer', 1.5);
+      player.mesh.position.set(PIER.x, 0, Math.min(c.pos.z, PIER.end - 1));
+      player.h = c.h; c.v = 0; player.mesh.visible = true; player.car = null;
+      return;
+    }
     player.mesh.position.set(c.pos.x + Math.cos(c.h) * 2.5, 0, c.pos.z - Math.sin(c.h) * 2.5);
     collide(player.mesh.position, 0.5);
     player.h = c.h; c.v = 0; c.mesh.rotation.z = 0;
@@ -471,7 +482,7 @@ function updatePlayer(dt) {
     if (impact > 18) say('Batida!', 0.8);
     const bump = bumps.some((b) => Math.abs(c.pos.x - b.x) < 1 && Math.abs(c.pos.z - b.z) < ROAD / 2);
     if (bump && !c.onBump && Math.abs(c.v) > 9) { c.v *= 0.45; say('Lombada!', 0.7); }
-    c.onBump = bump; c.pos.y = ground(c.pos.x, c.pos.z) + (bump ? 0.14 : 0);
+    c.onBump = bump; c.pos.y = c.kind === 'boat' ? Math.sin(performance.now() / 400) * 0.1 : ground(c.pos.x, c.pos.z) + (bump ? 0.14 : 0);
     player.mesh.position.set(c.pos.x, 0, c.pos.z);
     return;
   }
@@ -493,7 +504,7 @@ function settle() {
   lift(player.mesh);
   for (const p of people) if (!p.dead && !(p.down > 0)) lift(p.mesh);
   for (const a of [...crime.foes, ...crime.crew]) if (!a.dead) lift(a.mesh);
-  for (const c of [...cops, ...parked]) lift(c.mesh);
+  for (const c of [...cops, ...parked]) if (c.kind !== 'boat') lift(c.mesh);
   for (const g of romance.girls) lift(g);
 }
 
@@ -502,17 +513,17 @@ const camPos = new THREE.Vector3(), look = new THREE.Vector3();
 let first = true;
 function updateCamera(dt) {
   const c = player.car, pos = c ? c.pos : player.mesh.position, h = c ? c.h : player.h;
-  let dist = c ? 11 + Math.abs(c.v) * 0.12 : 7;
+  let dist = c ? 11 + Math.abs(c.v) * 0.12 : 4.8;
   // aproxima a câmera quando há parede entre ela e o jogador
   for (let d = 2; d < dist; d += 0.5) {
     const x = pos.x - Math.sin(h) * d, z = pos.z - Math.cos(h) * d;
     if (solids.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.x1 - b.x0 > 3)) { dist = Math.max(2.5, d - 0.5); break; }
   }
   camPos.set(pos.x - Math.sin(h) * dist, 0, pos.z - Math.cos(h) * dist);
-  camPos.y = Math.max(pos.y + (c ? 5 : 4), ground(camPos.x, camPos.z) + 3);
+  camPos.y = Math.max(pos.y + (c ? 5 : 3), ground(camPos.x, camPos.z) + 3);
   camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 6));
   first = false;
-  look.set(pos.x, pos.y + 1.8, pos.z);
+  look.set(pos.x, pos.y + (c ? 1.8 : 1.6), pos.z);
   camera.lookAt(look);
 }
 
@@ -608,6 +619,7 @@ function frame(now) {
     $('place').textContent = pos.x < 250 ? (pos.x < -225 ? 'Porto' : 'Rio de Janeiro') : pos.x > 700 ? 'São Paulo' : 'Rodovia';
     $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
+  updateSkins(dt, pos, mobile || lowQuality ? 14 : 30);
   updateCamera(dt);
   updateWeather(dt, pos);
   updateAudio(player.car?.v || 0, !!player.car, wanted > 0);

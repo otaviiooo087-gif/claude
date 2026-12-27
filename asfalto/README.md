@@ -28,3 +28,6 @@ O código fica em `src/`. Depois de editar:
 
     npm install
     npm run build
+
+## Créditos
+Personagens e animações: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT (`assets/LICENSE-Rocketbox.md`), com texturas reduzidas; o protagonista usa um deles com pele e mochila alteradas. A conversão está em `tools/`.

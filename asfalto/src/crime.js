@@ -82,11 +82,12 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     const gun = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: '#111', metalness: 0.7, roughness: 0.4 }));
     gun.position.set(0, -0.42, 0.04); mesh.userData.elbows[1].add(gun); mesh.userData.gun = gun;
   }
-  const aimPose = (mesh) => { mesh.userData.arms[1].rotation.x = -1.5; mesh.userData.elbows[1].rotation.x = 0; };
+  const aimPose = (mesh) => { mesh.userData.aiming = 0.35; mesh.userData.arms[1].rotation.x = -1.5; mesh.userData.elbows[1].rotation.x = 0; };
 
   // ---------- pessoas ----------
   function actor(x, z, shirt, type, hp) {
     const mesh = makePerson(shirt, type === 'cop' ? '#14213d' : '#1d1d22');
+    mesh.userData.look = { cop: 'Police', boss: 'M05', crew: 'M08', foe: ['M07', 'M12'][foes.length % 2] }[type];
     mesh.position.set(x, 0, z); scene.add(mesh); giveGun(mesh);
     collide(mesh.position, 0.5);
     return { mesh, type, hp, cd: 1 + Math.random(), down: 0, dead: 0 };

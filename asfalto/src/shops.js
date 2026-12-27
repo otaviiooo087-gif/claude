@@ -1,5 +1,11 @@
 // O que cada comércio de rua faz.
 export const SHOP_ITEMS = {
+  'QUIOSQUE': [['Água de coco gelada', 9, { hp: 20 }], ['Porção de isca de peixe', 45, { hp: 80 }]],
+  'MATE E BISCOITO': [['Mate com limão', 8, { hp: 15, boost: 15 }], ['Biscoito de polvilho', 6, { hp: 10 }]],
+  'ÁGUA DE COCO': [['Coco verde', 8, { hp: 20 }]],
+  'QUEIJO COALHO': [['Queijo na brasa', 14, { hp: 30 }]],
+  'AÇAÍ E PICOLÉ': [['Picolé de fruta', 7, { hp: 12 }], ['Açaí na tigela', 24, { hp: 45, boost: 20 }]],
+  'CANGAS E ÓCULOS': [['Óculos escuros e boné (tira 1 estrela)', 60, { hide: 1 }]],
   'BAR DO ZÉ': [['Coxinha', 12, { hp: 25 }], ['Prato feito', 30, { hp: 70 }]],
   'PADARIA PÃO QUENTE': [['Pão na chapa', 8, { hp: 15 }], ['Café com leite e misto', 20, { hp: 45 }]],
   'FARMÁCIA POPULAR': [['Curativo', 35, { hp: 50 }], ['Kit completo', 80, { hp: 100 }]],

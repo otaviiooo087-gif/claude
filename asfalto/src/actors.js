@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
+import { PIER } from './beach.js';
+import { register } from './skins.js';
 
 const mats = {};
 const std = (c, roughness = 0.8, metalness = 0) =>
@@ -96,6 +98,7 @@ export function makePerson(shirt, pants = '#2b2d42', skin = '#c68863', { female 
   part(g, rbox(0.08, 0.018, 0.02, 0.008), std('#7a3b34'), 0, 1.78, 0.145);
   bake(g);
   g.userData = { legs, arms, knees, elbows };
+  register(g, { female, beach });
   return g;
 }
 export function walk(g, phase) {
@@ -117,6 +120,7 @@ export const KINDS = {
   moto: { top: 38, acc: 20, turn: 2.6, r: 0.8 },
   police: { top: 27, acc: 14, turn: 2.4, r: 1.5 },
   bus: { top: 18, acc: 7, turn: 1.3, r: 2.2 },
+  boat: { top: 22, acc: 9, turn: 1.6, r: 1.5 },
 };
 
 const STYLES = [
@@ -159,6 +163,12 @@ export class Vehicle {
       part(r, rbox(0.72, 0.62, 0.6, 0.06), std('#e85d04', 0.6), 0, 1.45, -0.75);  // baú de entrega
       bake(r);
       r.visible = false; g.add(r);
+    } else if (kind === 'boat') {
+      part(g, rbox(2, 0.7, 4.6, 0.3), paint(color), 0, 0.45, 0);
+      part(g, cached('bow', () => new THREE.ConeGeometry(1, 1.8, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4).scale(1, 0.5, 1)), paint(color), 0, 0.45, 3.1);
+      part(g, rbox(1.6, 0.12, 3.6, 0.04), std('#e9dfc9', 0.7), 0, 0.85, -0.2);
+      part(g, rbox(1.4, 0.5, 0.1, 0.03), GLASS(), 0, 1.15, 0.9).rotation.x = -0.4;
+      part(g, rbox(0.5, 0.7, 0.4, 0.1), RUBBER(), 0, 0.9, -2.5);
     } else if (kind === 'bus') {
       const body = paint(color);
       part(g, rbox(2.6, 1.2, 9, 0.2), body, 0, 1.15, 0);
@@ -219,7 +229,15 @@ export class Vehicle {
     this.pos.z += Math.cos(this.h) * this.v * dt;
     this.mesh.rotation.y = this.h;
     this.mesh.rotation.z = this.kind === 'moto' ? steer * this.v / s.top * 0.4 : 0;
-    const hit = collide(this.pos, s.r);
+    let hit = false;
+    if (this.kind === 'boat') {                       // barco só anda na água
+      const x = Math.max(-340, Math.min(this.pos.x, 190)), z = Math.max(171, Math.min(this.pos.z, 330));
+      const pier = Math.abs(x - PIER.x) < PIER.half + 1.2 && z < PIER.end + 1.5;
+      hit = x !== this.pos.x || z !== this.pos.z || pier;
+      if (pier) this.pos.x = PIER.x + Math.sign(x - PIER.x || 1) * (PIER.half + 1.2);
+      else this.pos.x = x;
+      this.pos.z = z;
+    } else hit = collide(this.pos, s.r);
     const impact = hit ? Math.abs(this.v) : 0;
     if (hit) this.v *= 0.9 - Math.min(0.9, Math.abs(this.v) / 30);
     return impact;
@@ -243,6 +261,7 @@ export function collide(p, r) {
     hit = true;
   }
   p.x = Math.max(-345, Math.min(p.x, 1220));
-  p.z = Math.max(-232, Math.min(p.z, p.x < 200 ? 160 : 218));
+  const onPier = Math.abs(p.x - PIER.x) < PIER.half;
+  p.z = Math.max(-232, Math.min(p.z, p.x >= 200 ? 218 : onPier ? PIER.end : 168));
   return hit;
 }

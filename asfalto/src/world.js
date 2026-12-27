@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground } from './terrain.js';
+import { buildBeach, animatedSea } from './beach.js';
 import { makeMaterials, waterNormals } from './textures.js';
 import { dressStreets, shopSigns, addStreetMeshes } from './street.js';
 
@@ -190,13 +191,10 @@ function buildRio() {
     box(x, 121, 2.5, 0.22, 8, '#f3efe4', 0, 'walk');
     box(x, 121 + o, 2.5, 0.24, 2.2, '#2b2b2b');
   }
-  box(-75, 145, 570, 0.15, 40, '#ecd59f', 0, 'sand');
+  box(-75, 147, 570, 0.15, 44, '#ecd59f', 0, 'sand');
+  box(-75, 167, 570, 0.155, 4, '#c2a878', 0, 'sand');                 // areia molhada
+  buildBeach({ box, add, solid, rnd });
   for (let x = -324; x <= 170; x += 22) tree(x, 128, true);
-  for (let i = 0; i < 65; i++) {
-    const x = -330 + rnd() * 510, z = 134 + rnd() * 24, c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d']);
-    box(x, z, 0.15, 2.2, 0.15, '#eee');
-    add(new THREE.ConeGeometry(1.8, 0.8, 8), c, x, 2.5, z);
-  }
   // morros com casinhas e o rochedo na baía
   favela(-290, -90, -222, -136);
   for (const [x, z, r, h] of [[-190, -330, 100, 90], [-30, -300, 100, 105], [110, -250, 75, 62], [-430, -40, 80, 85], [-360, -290, 90, 90]]) {
@@ -372,7 +370,7 @@ const RIO_NAMES = ['R. das Palmeiras', 'Av. Atlântida', 'R. do Samba', 'R. da L
 const SP_NAMES = ['Av. Paulicéia', 'R. da Garoa', 'R. Ipê Amarelo', 'Av. dos Bandeiras', 'R. Augustina', 'R. do Comércio'];
 
 export function buildWorld(scene) {
-  box(400, -92.5, 2200, 1, 515, '#6f8f5a', -1.02, 'grass');
+  box(400, -87.5, 2200, 1, 505, '#6f8f5a', -1.02, 'grass');
   box(850, 240, 1300, 1, 150, '#6f8f5a', -1.02, 'grass');
   buildRio(); buildSP(); buildHighway();
   const tools = { box, add, solid, rnd, road: ROAD };
@@ -397,12 +395,14 @@ export function buildWorld(scene) {
     m.position.set(p.x, p.y, p.z); jet.add(m);
   }
   scene.add(jet);
+  const tide = animatedSea(scene);
   let flight = 0;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 260).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: '#0e6b86', roughness: 0.12, metalness: 0.35, normalMap: normals }));
-  sea.position.set(-100, -0.2, 294);
+  sea.position.set(-100, 0.02, 298);
   scene.add(sea);
   return (dt) => {
+    tide(dt);
     normals.offset.x += dt * 0.02; normals.offset.y += dt * 0.035;
     flight = (flight + dt / 40) % 1;
     const k = Math.max(0, flight - 0.3);

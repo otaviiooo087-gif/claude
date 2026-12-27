@@ -4,6 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const { outputFiles } = await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false,
+  loader: { '.glb': 'base64' },
+  legalComments: 'none',
+  banner: { js: '/* Personagens: Microsoft Rocketbox, (c) 2020 Microsoft, licença MIT (texto em assets/LICENSE-Rocketbox.md) */' },
 });
 const html = readFileSync('src/index.html', 'utf8')
   .replace('/*GAME*/', () => outputFiles[0].text.replaceAll('</script', '<\\/script'));
