@@ -27,7 +27,11 @@ let ready = false, seq = 0;
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 export async function loadSkins() {
-  const loader = new GLTFLoader(), parse = (b64) => loader.parseAsync(bytes(b64), '');
+  // a página publicada bloqueia fetch(): as texturas precisam entrar como <img>
+  const loader = new GLTFLoader().register((parser) => {
+    parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
+    return { name: 'texturas-por-img' };
+  }), parse = (b64) => loader.parseAsync(bytes(b64), '');
   const [m, f] = await Promise.all([parse(AnimM), parse(AnimF)]);
   anims.m = m.animations; anims.f = f.animations;
   await Promise.all(Object.entries(FILES).map(async ([name, data]) => {

@@ -232,9 +232,9 @@ export class Vehicle {
     let hit = false;
     if (this.kind === 'boat') {                       // barco só anda na água
       const x = Math.max(-340, Math.min(this.pos.x, 190)), z = Math.max(171, Math.min(this.pos.z, 330));
-      const pier = Math.abs(x - PIER.x) < PIER.half + 1.2 && z < PIER.end + 1.5;
+      const pier = Math.abs(x - PIER.x) < PIER.half + 1.1 && z < PIER.end + 1.5;
       hit = x !== this.pos.x || z !== this.pos.z || pier;
-      if (pier) this.pos.x = PIER.x + Math.sign(x - PIER.x || 1) * (PIER.half + 1.2);
+      if (pier) this.pos.x = PIER.x + Math.sign(x - PIER.x || 1) * (PIER.half + 1.12);
       else this.pos.x = x;
       this.pos.z = z;
     } else hit = collide(this.pos, s.r);
