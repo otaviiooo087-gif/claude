@@ -1,6 +1,6 @@
 # Asfalto: Rio–Sampa (protótipo)
 
-Jogo original de mundo aberto em 3D, com um bairro inspirado no Rio, outro em São Paulo e a rodovia entre eles.
+Jogo original de mundo aberto em 3D, com um bairro inspirado no Rio, outro em São Paulo e a rodovia entre eles, passando por Resende, Aparecida e São José dos Campos. O botão "Ir de moto para a Vila" leva direto ao bairro Vila Aurora.
 
 Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 
@@ -13,6 +13,8 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 | Q | trocar de arma |
 | P | celular (contatos e encontros) |
 | G | GPS: armaria, concessionária, delegacia, empregos, bicheiro, gabinete |
+| R | Empinar a moto (grau) |
+| V | Primeira pessoa dentro do veículo |
 | Shift | correr |
 | Espaço | freio de mão |
 | M | silenciar |
