@@ -107,7 +107,7 @@ for (let i = 0; i < 120; i++) {
 // e moradores circulando nas vielas do morro
 for (let i = 0; i < 44; i++) {
   const beach = i < 26, x = beach ? -320 + i * 19 : -285 + (i - 26) * 11;
-  const z = beach ? (i % 3 ? 130 + (i % 5) * 4 : 119) : -217.25 + (i % 8) * 9.5;
+  const z = beach ? (i % 3 ? 130 + (i % 5) * 4 : 119) : -213.25 + (i % 8) * 9.5;
   const p = {
     mesh: makePerson(colors[i % 6], beach ? ['#d62828', '#1d3557', '#2a9d8f', '#111'][i % 4] : '#394053', SKINS[(i * 3) % 4], { female: i % 2 === 0, beach }),
     a: { x: x - 8, z }, b: { x: x + 8, z }, t: rnd(), dir: 1, speed: 0.8 + rnd(), down: 0,

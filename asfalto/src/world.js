@@ -44,7 +44,13 @@ function slope(x0, x1, z0, z1) {
   const cx = (x0 + x1) / 2, cz = z1 - d / 2, p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i) + cx, p.getZ(i) + cz) + 0.12);
   geo.computeVertexNormals();
-  add(geo, '#a39383', cx, 0, cz, 'sand');
+  add(geo, '#77685a', cx, 0, cz, 'sand');
+  for (let i = 0; i < (w * d) / 30; i++) {                              // mato rasteiro
+    const x = cx + (rnd() - 0.5) * w, z = cz + (rnd() - 0.5) * d;
+    if (z > z1 - 3) continue;
+    for (let k = 0; k < 3; k++)
+      add(new THREE.PlaneGeometry(1.1, 0.8).rotateY(rnd() * 6.3), pick(['#cdd8b0', '#9db080']), x + rnd(), ground(x, z) + 0.3, z + rnd(), 'leaves', true);
+  }
 }
 // morro de granito com mata nas encostas, no perfil dos morros cariocas
 function mountain(x, z, r, h, y = -4) {
@@ -66,9 +72,9 @@ function mountain(x, z, r, h, y = -4) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   add(geo, '#ffffff', x, y, z, 'rock');
-  for (let i = 0; i < r * 9; i++) {                       // copas das árvores na base e no topo
+  for (let i = 0; i < r * 24; i++) {                       // copas das árvores na base e no topo
     const a = rnd() * Math.PI * 2, t = rnd() < 0.85 ? rnd() * 0.42 : 0.93 + rnd() * 0.07;
-    const rr = r * Math.sqrt(1 - Math.min(1, t * t)) * (1 + bump(a, t) * 0.16 * (1 - t * 0.7)) + 0.5, s = 5 + rnd() * 5;
+    const rr = r * Math.sqrt(1 - Math.min(1, t * t)) * (1 + bump(a, t) * 0.16 * (1 - t * 0.7)) + 0.5, s = 4 + rnd() * 5;
     const card = new THREE.PlaneGeometry(s, s).rotateX((rnd() - 0.5) * 0.9).rotateY(Math.PI / 2 - a + (rnd() - 0.5));
     add(card, '#b9c9a8', x + Math.cos(a) * rr, y + Math.pow(t, 1.15) * h + 1.5, z + Math.sin(a) * rr, 'leaves', true);
   }
@@ -250,10 +256,14 @@ function buildRio() {
   favela(-290, -90, -222, -136);
   for (const [x, z, r, h] of [[-190, -330, 100, 90], [-30, -300, 100, 105], [110, -250, 75, 62], [-430, -40, 80, 85], [-360, -290, 90, 90]]) {
     mountain(x, z, r, h, -2);
-    for (let k = 0; k < 70; k++) {
-      const a = rnd() * Math.PI * 2, t = rnd() * 0.45, rr = r * (1 - t);
-      box(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 4, 3.5, 4,
-        pick(['#e76f51', '#f4a261', '#e9c46a', '#8ecae6', '#ffffff']), h * t);
+    for (let k = 0; k < 130; k++) {                              // casario distante subindo a encosta
+      const a = rnd() * Math.PI * 2, t = rnd() * 0.4, rr = r * (1 - t * t * 0.55) + 1;
+      const px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr, hh = 2.6 + rnd() * 2.4, w = 3 + rnd() * 2, by = h * t * 0.9;
+      const raw = rnd() < 0.6;
+      box(px, pz, w, hh, w, raw ? '#ffffff' : pick(['#c79a5e', '#6e9593', '#cfc3a4', '#d8d2c4', '#a8554a']), by, raw ? 'brick' : 'plain');
+      box(px, pz, w + 0.3, 0.25, w + 0.3, '#9b968d', by + hh);
+      for (const s of [-1, 1]) box(px + s * w * 0.22, pz + w / 2 + 0.03, 0.8, 0.8, 0.05, '#17202a', by + 1);
+      if (rnd() < 0.5) box(px, pz, 1.2, 0.8, 1.2, '#2673c4', by + hh + 0.25);
     }
   }
   mountain(235, 240, 36, 66, -3);
@@ -318,68 +328,177 @@ function buildSP() {
   gate(1125, -110); gate(1125, -10);
 }
 
-// morro: casas empilhadas, tijolo aparente, laje, caixa-d'água, varal e antena
+// touceira de mato, bananeira ou árvore pequena entre as casas
+function bush(x, y, z, size) {
+  for (let i = 0; i < 9; i++) {
+    const card = new THREE.PlaneGeometry(size, size).rotateX((rnd() - 0.5) * 1.6).rotateY(rnd() * 6.3);
+    const up = card.attributes.normal;                            // luz como se viesse de cima: sem folha preta
+    for (let k = 0; k < up.count; k++) up.setXYZ(k, 0, 1, 0);
+    add(card, pick(['#ffffff', '#dfe8c4', '#b9c9a0']), x + (rnd() - 0.5) * size, y + rnd() * size * 0.7, z + (rnd() - 0.5) * size, 'leaves', true);
+  }
+}
+// fio bambo entre dois pontos
+function wire(a, b, sag) {
+  const mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= sag;
+  for (const [p, q] of [[a, mid], [mid, b]]) {
+    const d = q.clone().sub(p), seg = new THREE.BoxGeometry(0.025, 0.025, d.length());
+    seg.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()));
+    add(seg, '#17181a', (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2);
+  }
+}
+
+// janela de alumínio, veneziana de madeira ou vitrô basculante
+function windowAt(x, y, z) {
+  const kind = rnd(), w = 0.9 + rnd() * 0.5, h = 0.8 + rnd() * 0.4;
+  box(x, z, w + 0.16, h + 0.16, 0.08, '#b9bdbf', y - 0.08);
+  box(x, z + 0.04, w, h, 0.04, '#141b22', y);
+  if (kind < 0.35) {                                                  // grade
+    for (let g = -w / 2 + 0.15; g < w / 2; g += 0.24) box(x + g, z + 0.11, 0.035, h, 0.035, '#3a3d40', y);
+    box(x, z + 0.11, w, 0.035, 0.035, '#3a3d40', y + h / 2);
+  } else if (kind < 0.6) {                                            // veneziana aberta
+    const c = pick(['#2f5d50', '#31517a', '#6e3b2c', '#5f6a6e']);
+    for (const s of [-1, 1]) box(x + s * (w / 2 + 0.24), z + 0.05, 0.46, h, 0.06, c, y);
+  } else {                                                            // caixilho
+    box(x, z + 0.07, 0.05, h, 0.03, '#d5d8da', y);
+    box(x, z + 0.07, w, 0.05, 0.03, '#d5d8da', y + h * 0.62);
+    if (rnd() < 0.5) box(x - w / 4, z + 0.06, w / 2 - 0.08, h * 0.55, 0.02, pick(['#c9b28a', '#8a3b3b', '#d9d6cf']), y + 0.02);  // cortina
+  }
+  box(x, z + 0.08, w + 0.3, 0.08, 0.16, '#a8a39a', y - 0.14);          // peitoril
+}
+
+function waterTank(x, y, z) {
+  const c = rnd() < 0.82 ? '#2673c4' : '#b9bfc4';
+  for (const s of [-0.5, 0.5]) box(x + s, z, 0.18, 0.35, 1.4, '#9a958c', y);
+  add(new THREE.CylinderGeometry(0.82, 0.68, 1.05, 16), c, x, y + lift + 0.88, z);
+  add(new THREE.CylinderGeometry(0.86, 0.86, 0.1, 16), c, x, y + lift + 1.45, z);
+  add(new THREE.CylinderGeometry(0.22, 0.3, 0.12, 10), c, x, y + lift + 1.55, z);
+  box(x + 0.95, z, 0.07, 1.2, 0.07, '#d8d4c8', y);                     // cano
+}
+
+// morro: casas coladas, tijolo com estrutura de concreto, lajes, caixas-d'água, fios e mato
 function favela(x0, x1, z0, z1) {
-  const paints = ['#c8674a', '#d9a05b', '#5f9ea0', '#e8d8b0', '#8fb573', '#b5728f', '#6f8fc2', '#d9d5cc'];
-  const cloth = ['#e63946', '#f1faee', '#457b9d', '#ffd23f', '#2a9d8f'];
+  const paints = ['#b9694f', '#c79a5e', '#6e9593', '#cfc3a4', '#86a06f', '#a2708c', '#6c84a8', '#c9c6bd', '#d8d2c4', '#a8554a'];
+  const cloth = ['#c8404a', '#e8e6df', '#44708f', '#d9b23c', '#3a8a7f', '#2b2f36'];
+  const stairs = [];
+  for (let x = x0 + 9; x < x1 - 6; x += 31) stairs.push(x);
+  const posts = [];
   let row = 0;
-  for (let z = z0 + 4; z <= z1 - 4; z += 9.5, row++)
-    for (let x = x0 + 4; x <= x1 - 4; x += 9) {
-      if (rnd() < 0.08) continue;
+  for (let z = z0 + 4; z <= z1 - 4; z += 9.5, row++) {
+    const back = (z1 - z) / (z1 - z0);
+    let x = x0 + 1 + rnd() * 2;
+    while (x < x1 - 5) {
+      let w = 4.8 + rnd() * 3, d = 5.8 + rnd() * 1.4;
+      const stair = stairs.find((sx) => x < sx + 1.5 && x + w > sx - 1.5);
+      if (stair) { x = stair + 1.55; continue; }
+      const hx = x + w / 2, hz = z + (rnd() - 0.5) * 0.9;
+      x += w + 0.15 + (rnd() < 0.2 ? 1.4 + rnd() * 1.6 : rnd() * 0.3);
       lift = 0;
-      const back = (z1 - z) / (z1 - z0), floors = 1 + Math.floor(rnd() * 1.6 + back * 3);
-      let y = 0.15, w = 6.2 + rnd() * 1.4, d = 6.2 + rnd() * 1.4, ox = 0, oz = 0;
-      solid(x, z, w, d);
-      lift = ground(x, z);
-      if (row % 2) box(x + 4.5, z, 3.6, 0.04, 0.04, '#222', 3.6);
-      box(x, z, w, 3, d, '#8a8178', -3);                        // arrimo
+      const gy = ground(hx, hz);
+      if (rnd() < 0.07) { bush(hx, gy + 0.8, hz, 2.6); bush(hx + 1, gy + 2, hz - 1, 2.2); continue; }  // terreno vazio
+      solid(hx, hz, w, d);
+      lift = gy;
+      box(hx, hz, w + 0.1, 3, d + 0.1, '#6f6960', -2.9);                 // baldrame / arrimo
+      const floors = 1 + Math.floor(rnd() * 1.7 + back * 2.6);
+      const skin = pick(paints);
+      let y = 0.1, cx = hx, cz = hz;
       for (let f = 0; f < floors; f++) {
-        const raw = rnd() < 0.55;                                   // reboco ainda por fazer
-        const cx = x + ox, cz = z + oz, front = cz + d / 2;
-        box(cx, cz, w, 2.9, d, raw ? '#ffffff' : pick(paints), y, raw ? 'brick' : 'plain');
-        box(cx, cz, w + 0.35, 0.22, d + 0.35, '#9b968d', y + 2.9);       // laje
-        for (const k of [-1.7, 1.7]) {                                   // janelas com grade
-          box(cx + k, front + 0.03, 1.2, 1.1, 0.06, '#26333d', y + 1.1);
-          for (let g = -0.4; g <= 0.4; g += 0.4) box(cx + k + g, front + 0.08, 0.04, 1.1, 0.03, '#cfd2d4', y + 1.1);
-          box(cx + k, front + 0.08, 1.35, 0.09, 0.14, '#cfcac0', y + 1);
+        const raw = rnd() < (f === 0 ? 0.45 : 0.68), hf = 2.7 + rnd() * 0.25, front = cz + d / 2;
+        box(cx, cz, w, hf, d, raw ? pick(['#ffffff', '#e8d5c8', '#f4e6d0']) : skin, y, raw ? 'brick' : 'plain');
+        box(cx, cz, w + 0.22, 0.2, d + 0.22, '#a29d93', y + hf, 'concrete');   // laje
+        if (raw) for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]])  // pilares
+          box(cx + sx * (w / 2 - 0.1), cz + sz * (d / 2 - 0.1), 0.26, hf, 0.26, '#a8a298', y, 'concrete');
+        const door = f === 0 ? -w / 2 + 0.9 + rnd() * (w - 1.8) : null;
+        if (door !== null) {
+          box(cx + door, front + 0.04, 1.02, 2.14, 0.06, '#8d8981', y);
+          box(cx + door, front + 0.08, 0.86, 2.04, 0.05, pick(['#5b3a29', '#1f5f7b', '#6e1f1f', '#2f4a2f', '#7d8085']), y);
+          box(cx + door + 0.3, front + 0.13, 0.06, 0.06, 0.05, '#d0b060', y + 1);
+          box(cx + door, front + 0.35, 1.3, 0.14, 0.55, '#8b867d', y - 0.1);     // degrau
+          box(cx + door, front + 0.4, 1.4, 0.08, 0.75, pick(['#8f979c', '#9c4527', '#2f5d50']), y + 2.25);  // toldo
         }
-        if (f === 0) box(cx, front + 0.04, 1, 2.1, 0.08, pick(['#5b3a29', '#1f6f8b', '#7a1f1f', '#2f4f2f']), y);
-        else if (rnd() < 0.35) for (let k = -2.2; k <= 2.2; k += 0.75) {  // roupa no varal
-          box(cx + k, front + 0.55, 0.55, 0.7 + rnd() * 0.3, 0.04, pick(cloth), y + 1.2);
-          box(cx + k, front + 0.55, 0.78, 0.02, 0.02, '#333', y + 2.15);
+        for (const k of w > 6 ? [-w * 0.3, 0.05, w * 0.3] : [-w * 0.24, w * 0.24])
+          if ((door === null || Math.abs(k - door) > 1.35) && rnd() < 0.82) windowAt(cx + k, y + 1.05, front + 0.04);
+        for (const s of [-1, 1]) if (rnd() < 0.55) {                             // janelas laterais
+          box(cx + s * (w / 2 + 0.02), cz + (rnd() - 0.5) * 2, 0.05, 0.9, 1, '#141b22', y + 1.1);
         }
-        box(cx + w / 2 + 0.03, cz, 0.06, 1.1, 1.1, '#26333d', y + 1.1);
-        y += 3.1; ox += rnd() - 0.5; oz += rnd() - 0.5; w *= 0.96; d *= 0.96;
-      }
-      const tx = x + ox, tz = z + oz;
-      if (rnd() < 0.45) {                                            // puxadinho em balanço
-        const s = rnd() < 0.5 ? -1 : 1, py = y - 3.1;
-        box(tx + s * (w / 2 + 0.9), tz, 1.9, 2.5, d * 0.7, '#ffffff', py, 'brick');
-        box(tx + s * (w / 2 + 0.9), tz, 2.2, 0.15, d * 0.7 + 0.3, '#9aa0a4', py + 2.5);
-        box(tx + s * (w / 2 + 0.9), tz + d * 0.35 + 0.03, 0.9, 0.8, 0.06, '#26333d', py + 1);
+        if (f > 0 && rnd() < 0.3) {                                              // varanda com roupa
+          box(cx, front + 0.45, w * 0.8, 0.14, 0.9, '#a29d93', y - 0.04, 'concrete');
+          for (let k = -w * 0.38; k <= w * 0.39; k += 0.42) box(cx + k, front + 0.86, 0.035, 0.95, 0.035, '#43474a', y + 0.1);
+          box(cx, front + 0.86, w * 0.8, 0.06, 0.05, '#43474a', y + 1.05);
+          for (let k = -w * 0.3; k <= w * 0.3; k += 0.6) if (rnd() < 0.7) box(cx + k, front + 0.92, 0.42, 0.55 + rnd() * 0.35, 0.03, pick(cloth), y + 0.45);
+        }
+        if (rnd() < 0.16) box(cx + w * 0.32, front + 0.2, 0.75, 0.45, 0.35, '#d9dbd9', y + 2.05);   // ar-condicionado
+        if (rnd() < 0.3) box(cx - w / 2 + 0.3, front + 0.08, 0.09, hf, 0.09, '#d6d2c6', y);          // cano
+        y += hf + 0.2; cx += (rnd() - 0.5) * 0.5; cz += (rnd() - 0.5) * 0.4; w *= 0.95 + rnd() * 0.04; d *= 0.95 + rnd() * 0.04;
       }
       const roof = rnd();
-      if (roof < 0.22) {                                             // telha de barro
+      if (roof < 0.14) {                                               // telha de barro
         for (const s of [-1, 1])
-          add(new THREE.BoxGeometry(w + 0.5, 0.14, d * 0.62).rotateX(s * 0.42), pick(['#b5532f', '#9c4527']), tx, y + lift + 0.65, tz + s * d * 0.26);
-        continue;
+          add(new THREE.BoxGeometry(w + 0.5, 0.12, d * 0.62).rotateX(s * 0.42), pick(['#a84e2e', '#8c4128']), cx, y + lift + 0.65, cz + s * d * 0.26);
+      } else if (roof < 0.34) {                                        // telha de fibrocimento com tijolos em cima
+        add(new THREE.BoxGeometry(w + 0.5, 0.07, d + 0.5).rotateX(0.12), pick(['#8b8f8e', '#7c8082', '#94897c']), cx, y + lift + 0.4, cz);
+        for (let k = 0; k < 4; k++) box(cx + (rnd() - 0.5) * w * 0.8, cz + (rnd() - 0.5) * d * 0.7, 0.45, 0.2, 0.25, '#8d5a45', y + 0.45);
+      } else {                                                         // laje aberta
+        if (rnd() < 0.5) {                                             // mureta
+          for (const s of [-1, 1]) box(cx, cz + s * (d / 2 - 0.08), w, 0.75, 0.16, '#ffffff', y, 'brick');
+          for (const s of [-1, 1]) box(cx + s * (w / 2 - 0.08), cz, 0.16, 0.75, d, '#ffffff', y, 'brick');
+        }
+        waterTank(cx + (rnd() - 0.5) * (w - 2.4), y, cz - d / 2 + 1.1);
+        if (rnd() < 0.45) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])   // vergalhão esperando mais um andar
+          for (const k of [0, 0.09]) box(cx + sx * (w / 2 - 0.12) + k, cz + sz * (d / 2 - 0.12), 0.03, 0.9 + rnd() * 0.5, 0.03, '#6e3f26', y);
+        if (rnd() < 0.35) add(new THREE.SphereGeometry(0.55, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3).rotateX(1.1), '#c9ccce', cx - w / 3, y + lift + 0.5, cz + 1);
+        if (rnd() < 0.25) { box(cx + w / 4, cz, 0.05, 2.2, 0.05, '#555', y); for (let k = 0; k < 3; k++) box(cx + w / 4, cz, 0.9 - k * 0.2, 0.03, 0.03, '#555', y + 1.6 + k * 0.25); }
+        if (rnd() < 0.2) { box(cx - 1, cz + 1.2, 0.5, 0.08, 0.5, '#f0f0ea', y + 0.45); box(cx - 1, cz + 1.45, 0.5, 0.5, 0.07, '#f0f0ea', y + 0.45); }  // cadeira de plástico
       }
-      if (roof < 0.42) {                                             // telha de zinco com pedras em cima
-        add(new THREE.BoxGeometry(w + 0.6, 0.08, d + 0.6).rotateX(0.13), '#8f979c', tx, y + lift + 0.45, tz);
-        for (let k = -2; k <= 2; k += 2) box(tx + k, tz + k * 0.4, 0.5, 0.3, 0.4, '#77706a', y + 0.45);
-        continue;
-      }
-      add(new THREE.CylinderGeometry(0.85, 0.75, 1.1, 12), '#2e78c2', tx + 1.2, y + lift + 0.55, tz - 1.2);
-      add(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 12), '#245f9c', tx + 1.2, y + lift + 1.16, tz - 1.2);
-      if (rnd() < 0.5) for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])   // vergalhão esperando mais um andar
-        box(tx + cx * w / 2.2, tz + cz * d / 2.2, 0.07, 1.3, 0.07, '#7a4a2a', y);
-      else add(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3).rotateX(1.1), '#d8dbde', tx - 1.5, y + lift + 0.3, tz + 1);
+      if (rnd() < 0.28) { lift = 0; bush(cx + (rnd() < 0.5 ? -1 : 1) * (w / 2 + 0.3), gy + 0.5, hz + d / 2 - 1, 1.6); }
     }
+    for (let px = x0 + 6 + (row % 2) * 9; px < x1; px += 22) posts.push({ row, x: px, z: z + 4.6 });
+  }
   lift = 0;
+  for (const p of posts) {
+    const y = ground(p.x, p.z);
+    box(p.x, p.z, 0.22, 7.5, 0.22, '#7d776c', y, 'concrete');
+    box(p.x, p.z, 1.3, 0.1, 0.1, '#4c4a46', y + 7.1);
+    box(p.x + 0.1, p.z, 0.5, 0.45, 0.4, '#3c4043', y + 5.6);              // caixa de luz
+    const top = new THREE.Vector3(p.x, y + 7.1, p.z);
+    for (const q of posts) if (q !== p && q.row === p.row && q.x > p.x && q.x - p.x < 23)
+      for (let k = -1; k <= 1; k++) wire(top.clone().add(new THREE.Vector3(k * 0.4, k * 0.12, 0)), new THREE.Vector3(q.x + k * 0.4, ground(q.x, q.z) + 7.1, q.z), 0.4 + rnd() * 0.7);
+    for (let k = 0; k < 4; k++) {                                        // gatos descendo para as casas
+      const to = new THREE.Vector3(p.x + (rnd() - 0.5) * 16, y + 3 + rnd() * 3, p.z - 1.5 - rnd() * 1.5);
+      wire(top, to, 0.3 + rnd() * 0.5);
+    }
+  }
   slope(x0, x1, z0, z1);
-  // escadarias nas vielas
-  for (let x = x0 + 8.5; x < x1 - 4; x += 27)
-    for (let z = z1; z > z0; z -= 1.1) box(x, z, 2.4, 0.22, 0.75, '#d8d2c6', ground(x, z) + 0.08);
+  // escadarias de concreto com corrimão
+  for (const x of stairs)
+    for (let z = z1 + 1; z > z0; z -= 0.55) {
+      const y = ground(x, z);
+      box(x, z, 2.1, 0.3, 0.56, '#aaa499', y - 0.06, 'concrete');
+      for (const s of [-1, 1]) {
+        box(x + s * 1.22, z, 0.22, 0.5, 0.56, '#8d877d', y - 0.05, 'concrete');
+        if (Math.round(z / 0.55) % 4 === 0) box(x + s * 1.22, z, 0.06, 0.9, 0.06, s < 0 ? '#c9a227' : '#c9a227', y + 0.4);
+        box(x + s * 1.22, z, 0.05, 0.05, 0.56, '#c9a227', y + 1.28);
+      }
+    }
+  // pé do morro: calçada de cimento, barraco de bar e mesas
+  box((x0 + x1) / 2, z1 + 5.5, x1 - x0 + 24, 0.07, 11, '#85776a', 0.01, 'sand');   // terra batida até a rua
+  box((x0 + x1) / 2, z1 + 1.2, x1 - x0 + 16, 0.14, 4.6, '#9d978c', 0, 'concrete');
+  for (let x = x0 + 24; x < x1 - 10; x += 62) {
+    const z = z1 + 1.6;
+    box(x, z - 1.6, 4.2, 2.6, 0.2, pick(['#a8554a', '#31517a', '#2f5d50']), 0.1);
+    for (const s of [-2, 2]) box(x + s, z + 0.4, 0.1, 2.6, 0.1, '#55585b', 0.1);
+    add(new THREE.BoxGeometry(4.6, 0.08, 2.8).rotateX(0.14), '#8b8f8e', x, 2.85, z - 0.4);
+    box(x, z - 0.7, 3.2, 1, 0.5, '#8a5a3a', 0.1);
+    for (const k of [-2.9, 3]) {
+      add(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 14), '#d7392f', x + k, 0.85, z + 0.2);
+      box(x + k, z + 0.2, 0.07, 0.72, 0.07, '#bbb', 0.12);
+      for (const c of [-0.65, 0.65]) { box(x + k + c, z + 0.2, 0.42, 0.06, 0.42, '#eeeee8', 0.55); box(x + k + c * 1.3, z + 0.2, 0.06, 0.5, 0.42, '#eeeee8', 0.58); box(x + k + c, z + 0.2, 0.3, 0.45, 0.3, '#eeeee8', 0.12); }
+    }
+  }
+  // mata no alto do morro
+  for (let x = x0 - 8; x < x1 + 8; x += 2.6) for (const dz of [-1, -5]) {
+    const px = x + rnd() * 2, pz = z0 + dz - rnd() * 3;
+    bush(px, ground(px, Math.max(pz, z0 - 9)) + 1 + rnd() * 1.5, pz, 3 + rnd() * 2);
+  }
 }
 
 export function plane(color, scale = 1) {
