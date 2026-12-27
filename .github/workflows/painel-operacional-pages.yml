@@ -7,6 +7,7 @@ on:
     paths:
       - 'painel-operacional/**'
       - '.github/workflows/painel-operacional-pages.yml'
+      - 'asfalto/asfalto.html'
   workflow_dispatch:
 
 permissions:
@@ -40,6 +41,13 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
         run: npm run build
+
+      # o jogo vai junto, em /claude/jogo/ (o Pages só aceita um site por repositório)
+      - name: Inclui o jogo Asfalto
+        working-directory: .
+        run: |
+          mkdir -p painel-operacional/out/jogo
+          cp asfalto/asfalto.html painel-operacional/out/jogo/index.html
 
       - uses: actions/configure-pages@v5
 
