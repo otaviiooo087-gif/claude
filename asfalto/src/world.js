@@ -5,11 +5,13 @@ import { ground } from './terrain.js';
 import { buildBeach, animatedSea } from './beach.js';
 import { makeMaterials, waterNormals } from './textures.js';
 import { buildPilot, PILOT } from './pilot.js';
+import { buildVila, VILA } from './vila.js';
+import { buildTowns, TOWNS } from './cidades.js';
 import { dressStreets, shopSigns, addStreetMeshes } from './street.js';
 
 export const ROAD = 14;
 export const RIO_X = [-300, -225, -150, -75, 0, 75, 150], RIO_Z = [-120, -40, 40, 110];
-export const SP_X = [750, 825, 900, 975, 1050, 1125, 1200], SP_Z = [-120, -40, 40, 120, 200];
+export const SP_X = [2950, 3025, 3100, 3175, 3250, 3325, 3400], SP_Z = [-120, -40, 40, 120, 200];
 export const solids = [];   // caixas com colisão
 export const roads = [];    // retângulos de asfalto (para o minimapa)
 export const nodes = [];    // cruzamentos: {x, z, next:[nós]}
@@ -349,22 +351,35 @@ function buildRio() {
 }
 
 function buildHighway() {
-  road(150, -40, 750, -40);
-  const a = nodes.find((n) => n.x === 150 && n.z === -40), b = nodes.find((n) => n.x === 750 && n.z === -40);
+  road(150, -40, 2950, -40);
+  const a = nodes.find((n) => n.x === 150 && n.z === -40), b = nodes.find((n) => n.x === 2950 && n.z === -40);
   a.next.push(b); b.next.push(a);
-  for (let x = 190; x < 720; x += 14) for (const s of [-1, 1]) {
+  for (let x = 190; x < 2920; x += 14) for (const s of [-1, 1]) {
     const z = -40 + s * (14 + rnd() * 30);
-    const used = (z > 0 && ((x > 180 && x < 430) || (x > 450 && x < 700))) || (x > 555 && x < 700 && z < -55) || Math.abs(x - 240) < 9 || Math.abs(x - 510) < 9;
+    const used = (z > 0 && ((x > 180 && x < 430) || (x > 2650 && x < 2900))) || (x > 2755 && x < 2900 && z < -55) || Math.abs(x - 240) < 9 || Math.abs(x - 2710) < 9
+      || TOWNS.some((t) => x > t.x0 - 10 && x < t.x1 + 10);
     if (rnd() > 0.35 && !used) tree(x, z, false);
   }
-  favela(570, 690, -142, -58);
+  favela(2770, 2890, -142, -58);
   airport(200, '#1b7f3b');
-  airport(470, '#c0392b');
-  for (let x = 250; x < 700; x += 160) {
-    add(new THREE.ConeGeometry(70, 45 + rnd() * 30, 8), '#587f4a', x, 25, -290);
-    add(new THREE.ConeGeometry(60, 35 + rnd() * 30, 8), '#6b8f58', x + 60, 20, 280);
+  airport(2670, '#c0392b');
+  for (let x = 250; x < 2900; x += 190) {                 // serra dos dois lados, com mata
+    mountain(x, -250 - rnd() * 60, 75 + rnd() * 30, 40 + rnd() * 35, -3);
+    mountain(x + 90, 265 + rnd() * 50, 65 + rnd() * 25, 30 + rnd() * 25, -3);
   }
-  for (const [x, c] of [[195, '#1b7f3b'], [705, '#1b7f3b']]) {
+  for (let x = 420; x < 2640; x += 3.2) for (const s of [-1, 1]) {     // capim e arbustos na beira da pista
+    if (TOWNS.some((t) => x > t.x0 - 12 && x < t.x1 + 12)) continue;
+    const z = -40 + s * (8.6 + rnd() * rnd() * 26), h = 0.5 + rnd() * 1.1;
+    for (let k = 0; k < 2; k++) add(new THREE.PlaneGeometry(h * 1.5, h).rotateY(rnd() * 3.1), pick(['#dbe6b4', '#b9cf8a', '#ffffff']), x + rnd() * 2, h / 2, z, 'leaves', true);
+    if (rnd() < 0.015) box(x, -40 + s * 8, 0.12, 1.1, 0.12, '#e8e8e2');
+  }
+  for (let x = 420; x < 2640; x += 26) {                              // postes e fios ao longo da estrada
+    if (TOWNS.some((t) => x > t.x0 - 12 && x < t.x1 + 12)) continue;
+    add(new THREE.CylinderGeometry(0.13, 0.2, 9, 8), '#aaa69c', x, 4.5, -51, 'concrete'); solid(x, -51, 0.4, 0.4);
+    for (const y of [8.8, 8.2]) box(x + 13, -51, 26, 0.025, 0.025, '#17181a', y);
+    box(x, -51, 0.1, 0.1, 1.4, '#5b4a3a', 8.7);
+  }
+  for (const [x, c] of [[195, '#1b7f3b'], [2905, '#1b7f3b']]) {
     for (const s of [-1, 1]) { box(x, -40 + s * 9, 0.6, 7, 0.6, '#999'); solid(x, -40 + s * 9, 0.6, 0.6); }
     box(x, -40, 0.4, 2.6, 19, c, 6);
   }
@@ -402,9 +417,9 @@ function buildSP() {
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 5, 18 + rnd() * (j === 1 ? 60 : 34), d / 2 - 5,
         pick(['#c3cbd9', '#e4e8ec', '#9aa3ab', '#d6b59a', '#ffffff']), 'tower');
   });
-  for (let x = 720; x <= 1220; x += 40) for (const z of [-148, 228]) box(x, z, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower');
-  solid(975, -148, 540, 14); solid(975, 228, 540, 14); solid(1228, 40, 6, 390);
-  gate(1125, -110); gate(1125, -10);
+  for (let x = 2920; x <= 3420; x += 40) for (const z of [-148, 228]) box(x, z, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower');
+  solid(3175, -148, 540, 14); solid(3175, 228, 540, 14); solid(3428, 40, 6, 390);
+  gate(3325, -110); gate(3325, -10);
 }
 
 // touceira de mato, bananeira ou árvore pequena entre as casas
@@ -596,7 +611,7 @@ export function plane(color, scale = 1) {
   return list;
 }
 
-export const AIRPORTS = [{ name: 'Aeroporto do Rio', x: 260, z: 35 }, { name: 'Aeroporto de São Paulo', x: 560, z: 35 }];
+export const AIRPORTS = [{ name: 'Aeroporto do Rio', x: 260, z: 35 }, { name: 'Aeroporto de São Paulo', x: 2760, z: 35 }];
 
 function airport(x0, color) {
   const cx = x0 + 100;
@@ -615,25 +630,45 @@ function airport(x0, color) {
   }
 }
 
-const RIO_NAMES = ['R. das Palmeiras', 'Av. Atlântida', 'R. do Samba', 'R. da Lapinha', 'Trav. do Chorinho', 'Av. Guanabara'];
-const SP_NAMES = ['Av. Paulicéia', 'R. da Garoa', 'R. Ipê Amarelo', 'Av. dos Bandeiras', 'R. Augustina', 'R. do Comércio'];
+export const RIO_NAMES = ['R. das Palmeiras', 'Av. Atlântida', 'R. do Samba', 'R. da Lapinha', 'Trav. do Chorinho', 'Av. Guanabara'];
+export const SP_NAMES = ['Av. Paulicéia', 'R. da Garoa', 'R. Ipê Amarelo', 'Av. dos Bandeiras', 'R. Augustina', 'R. do Comércio'];
 
 export function buildWorld(scene) {
-  box(400, -87.5, 2200, 1, 505, '#6f8f5a', -1.02, 'grass');
-  box(850, 240, 1300, 1, 150, '#6f8f5a', -1.02, 'grass');
+  box(1500, -87.5, 4400, 1, 505, '#6f8f5a', -1.02, 'grass');
+  box(1950, 240, 3500, 1, 150, '#6f8f5a', -1.02, 'grass');
   buildRio(); buildSP(); buildHighway();
+  // a vila: uma rua nova ao norte, ligada às duas avenidas
+  {
+    const { x0, x1, z } = VILA, end = RIO_Z[0];
+    road(x0, z, x1, z); road(x0, z, x0, end); road(x1, z, x1, end);
+    const at = (x, zz) => nodes.find((n) => n.x === x && n.z === zz);
+    const a = { x: x0, z, next: [] }, b = { x: x1, z, next: [] }, link = (p, q) => { p.next.push(q); q.next.push(p); };
+    nodes.push(a, b); link(a, b); link(a, at(x0, end)); link(b, at(x1, end));
+    for (const m of buildVila({ box, add, solid, rnd })) scene.add(m);
+    for (const m of buildTowns({ scene, box, add, solid, rnd, building })) scene.add(m);
+  }
   const tools = { box, add, solid, rnd, road: ROAD };
   dressStreets({ ...tools, xs: RIO_X, zs: RIO_Z, names: RIO_NAMES });
   dressStreets({ ...tools, xs: SP_X, zs: SP_Z, names: SP_NAMES });
   addStreetMeshes(scene);
   const materials = makeMaterials();
+  // o cenário é dividido em blocos, para desenhar só o que está ao alcance da câmera
   for (const [name, list] of Object.entries(parts)) {
-    const { mat, u, v } = materials[name];
-    const geo = mergeGeometries(list), uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / u, uv.getY(i) / v);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    const { mat, u, v } = materials[name], cells = new Map();
+    for (const g of list) {
+      const uv = g.attributes.uv, p = g.attributes.position;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / u, uv.getY(i) / v);
+      g.computeBoundingBox();
+      const c = g.boundingBox, big = c.max.x - c.min.x > 300 || c.max.z - c.min.z > 300;
+      const key = big ? 'tudo' : `${Math.floor((c.min.x + c.max.x) / 240)},${Math.floor((c.min.z + c.max.z) / 240)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(g);
+    }
+    for (const bunch of cells.values()) {
+      const mesh = new THREE.Mesh(mergeGeometries(bunch), mat);
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
   }
   const normals = waterNormals();
   normals.repeat.set(40, 11);

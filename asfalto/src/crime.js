@@ -18,20 +18,20 @@ export const RANKS = [
 export const BUSINESSES = [
   { name: 'Lanchonete', x: -37, z: 32, price: 1500, rank: 0 },
   { name: 'Lava-jato', x: 37, z: 48, price: 3000, rank: 1 },
-  { name: 'Padaria', x: 937, z: -32, price: 4000, rank: 1 },
+  { name: 'Padaria', x: 3137, z: -32, price: 4000, rank: 1 },
   { name: 'Oficina', x: -187, z: 32, price: 5000, rank: 1 },
   { name: 'Boate', x: 112, z: -32, price: 9000, rank: 2 },
   { name: 'Transportadora', x: -262, z: 32, price: 15000, rank: 3 },
-  { name: 'Hotel', x: 1012, z: 48, price: 25000, rank: 4 },
+  { name: 'Hotel', x: 3212, z: 48, price: 25000, rank: 4 },
 ];
 export const TURFS = [
   { name: 'Porto', x: -225, z: 75, r: 34, men: 4, gang: '#4a1d6b' },
   { name: 'Favela do Morro', x: -190, z: -150, r: 38, men: 6, gang: '#4a1d6b' },
   { name: 'Praça dos Arcos', x: -37, z: -30, r: 30, men: 5, gang: '#4a1d6b' },
-  { name: 'Bairro Oriental', x: 1125, z: -40, r: 40, men: 6, gang: '#5c6370' },
-  { name: 'Estádio Paulistano', x: 937, z: 120, r: 36, men: 7, gang: '#5c6370' },
+  { name: 'Bairro Oriental', x: 3325, z: -40, r: 40, men: 6, gang: '#5c6370' },
+  { name: 'Estádio Paulistano', x: 3137, z: 120, r: 36, men: 7, gang: '#5c6370' },
 ];
-export const ARMORIES = [[-112, 32], [787, 32]], HQS = [[-37, 48], [862, -48]];
+export const ARMORIES = [[-112, 32], [2987, 32]], HQS = [[-37, 48], [3062, -48]];
 const INCOME_EVERY = 30;
 
 export function createCrime({ scene, player, people, camera, api, say, beep, shotSound }) {
@@ -55,7 +55,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   ARMORIES.forEach((a) => { Object.assign(a, storefront(scene, a[0], a[1], 'ARMARIA O CARCARÁ', '#8f1d1d', 'guns')); });
   HQS.forEach(([x, z]) => sign(x, z, 'SEDE', '#c77dff'));
   BUSINESSES.forEach((b) => sign(b.x, b.z, b.name.toUpperCase(), '#7bed9f'));
-  sign(290, 27, 'EMBARQUE', '#74c0fc'); sign(560, 27, 'EMBARQUE', '#74c0fc');
+  sign(290, 27, 'EMBARQUE', '#74c0fc'); sign(2760, 27, 'EMBARQUE', '#74c0fc');
 
   // ---------- tiros ----------
   const tracers = Array.from({ length: 24 }, () => {

@@ -34,7 +34,7 @@ export function createCity({ scene, player, say, beep, closeMenu, api, parked })
   };
   ARMORIES.forEach((a, i) => places.push({ id: 'arma', label: i ? 'ARMARIA (SP)' : 'ARMARIA', x: a[0], z: a[1] }));
   place('carros', 'AUTOS BRASILEIRINHO', 37, 30, '#0b6e4f', 'cars');
-  place('carros', 'AUTOS PAULISTA (SP)', 900, 30, '#0b6e4f', 'cars');
+  place('carros', 'AUTOS PAULISTA (SP)', 3100, 30, '#0b6e4f', 'cars');
   place('policia', 'DELEGACIA · CONCURSO', -112, 48, '#1b2a4a');
   place('emprego', 'CENTRAL DE EMPREGOS', 75, -30, '#b5541c');
   place('bicho', 'BANCA DO SEU NESTOR', -187, 48, '#7a1f5c');

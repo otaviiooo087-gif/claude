@@ -313,6 +313,12 @@ export function buildBike(g, color) {
     add(g, rbox(0.07, 0.06, 0.08, 0.025), lamp('#ff9d1c', 0.2), s * 0.17, 0.99, 0.62);
   }
   tube([0, 1.0, 0.45], [0, 0.55, 0.3], 0.04, black());
+  add(g, rbox(0.22, 0.1, 0.13, 0.04), black(), 0, 1.17, 0.52).rotation.x = -0.5;
+  add(g, rbox(0.15, 0.012, 0.085, 0.004), lamp('#57c7ff', 0.5), 0, 1.222, 0.505).rotation.x = -0.5;
+  for (const s of [-1, 1]) {
+    add(g, cached('grip', () => new THREE.CylinderGeometry(0.03, 0.03, 0.14, 12).rotateZ(Math.PI / 2)), black(), s * 0.34, 1.16, 0.405);
+    add(g, rbox(0.06, 0.06, 0.06, 0.02), std('#b02a22', 0.5, 0.2), s * 0.24, 1.165, 0.43);
+  }
   tube([0.15, 0.4, 0.15], [0.17, 0.46, -0.95], 0.05, chrome());
   add(g, rbox(0.24, 0.22, 0.16, 0.08), body, 0, 1.02, 0.6);
   add(g, cached('mhl', () => new THREE.CylinderGeometry(0.085, 0.085, 0.04, 18).rotateX(Math.PI / 2)), lamp('#f4f1dc', 0.35), 0, 1.02, 0.69);

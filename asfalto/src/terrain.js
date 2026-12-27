@@ -1,7 +1,7 @@
 // Altura do chão: os morros das favelas sobem em direção ao norte.
 export const HILLS = [
   { x0: -296, x1: -84, z0: -222, z1: -134, top: 17 },   // Rio
-  { x0: 562, x1: 698, z0: -142, z1: -60, top: 9 },      // São Paulo
+  { x0: 2762, x1: 2898, z0: -142, z1: -60, top: 9 },      // São Paulo
 ];
 const clamp = (v) => Math.max(0, Math.min(1, v));
 

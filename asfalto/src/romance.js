@@ -5,13 +5,13 @@ import { makePerson } from './actors.js';
 export const GIRLS = [
   { name: 'Camila', age: 27, job: 'professora de surfe', x: -60, z: 122, shirt: '#e63946', skin: '#c68863' },
   { name: 'Jéssica', age: 25, job: 'DJ na Lapinha', x: -55, z: -14, shirt: '#111111', skin: '#8d5524' },
-  { name: 'Larissa', age: 29, job: 'arquiteta', x: 848, z: 33, shirt: '#f1faee', skin: '#e0ac69' },
-  { name: 'Bia', age: 24, job: 'tatuadora', x: 1112, z: -31, shirt: '#7b2cbf', skin: '#c68863' },
+  { name: 'Larissa', age: 29, job: 'arquiteta', x: 3048, z: 33, shirt: '#f1faee', skin: '#e0ac69' },
+  { name: 'Bia', age: 24, job: 'tatuadora', x: 3312, z: -31, shirt: '#7b2cbf', skin: '#c68863' },
   { name: 'Renata', age: 31, job: 'dona de estúdio de dança', x: -200, z: -131, shirt: '#ff7b00', skin: '#5c3a21' },
 ];
 const DATES = [
   { place: 'na orla do Rio', x: 40, z: 119 }, { place: 'na praça dos arcos', x: -20, z: -16 },
-  { place: 'no museu suspenso', x: 862, z: 6 }, { place: 'no bairro oriental', x: 1125, z: -30 },
+  { place: 'no museu suspenso', x: 3062, z: 6 }, { place: 'no bairro oriental', x: 3325, z: -30 },
 ];
 
 export function createRomance({ scene, player, api, say, beep, showMenu, closeMenu }) {

@@ -67,7 +67,9 @@ function dress(g) {
   holder.add(model);
   if (name === 'Nando') accessorize(holder, model);
   const arm = model.getObjectByName('Bip01_R_UpperArm'), fore = model.getObjectByName('Bip01_R_Forearm'), hand = model.getObjectByName('Bip01_R_Hand');
-  return { holder, mixer, actions, arm, fore, hand, parts: null, gun: null, last: g.position.clone(), speed: 0, current: 'idle' };
+  const bone = (n) => model.getObjectByName('Bip01_' + n);
+  const sides = ['L', 'R'].map((k) => ['Thigh', 'Calf', 'Foot', 'UpperArm', 'Forearm', 'Hand'].map((n) => bone(`${k}_${n}`)));
+  return { holder, mixer, actions, arm, fore, hand, sides, spine: bone('Spine1'), neck: bone('Neck'), head: bone('Head'), helmet: null, parts: null, gun: null, last: g.position.clone(), speed: 0, current: 'idle' };
 }
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -77,6 +79,32 @@ function point(bone, child, dir) {
   bone.getWorldPosition(v); child.getWorldPosition(w).sub(v).normalize();
   q.setFromUnitVectors(w, dir).multiply(bone.getWorldQuaternion(q2));
   bone.quaternion.copy(bone.parent.getWorldQuaternion(q2).invert().multiply(q));
+}
+
+// direções dos membros em relação ao boneco: [x para fora, y, z para a frente]
+const POSES = {
+  ride: { spine: [0, 0.95, 0.3], thigh: [0.3, -0.14, 0.94], calf: [0.04, -0.97, 0.18], arm: [0.2, -0.56, 0.8], fore: [0.08, -0.2, 0.97] },
+  sit: { spine: [0, 1, -0.08], thigh: [0.17, -0.04, 0.98], calf: [0.02, -1, 0.1], arm: [0.16, -0.97, 0.12], fore: [-0.12, -0.3, 0.94] },
+};
+const aim = new THREE.Vector3(), lean = new THREE.Quaternion();
+function pose(g, s, p) {
+  g.updateWorldMatrix(true, true);
+  g.getWorldQuaternion(lean);
+  const to = (d, side) => aim.set(d[0] * side, d[1], d[2]).normalize().applyQuaternion(lean);
+  if (s.spine && s.neck) point(s.spine, s.neck, to(p.spine, 1));
+  s.sides.forEach(([thigh, calf, foot, upper, forearm, hand], i) => {
+    const side = i ? -1 : 1;                              // o lado esquerdo do boneco é +x
+    point(thigh, calf, to(p.thigh, side)); point(calf, foot, to(p.calf, side));
+    point(upper, forearm, to(p.arm, side)); point(forearm, hand, to(p.fore, side));
+  });
+}
+function helmet() {
+  const h = new THREE.Group(), mat = (color, roughness, metalness = 0.2) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  h.add(new THREE.Mesh(new THREE.SphereGeometry(0.145, 24, 18).scale(1, 1.02, 1.12), mat('#14171c', 0.18, 0.5)));
+  h.add(new THREE.Mesh(new THREE.TorusGeometry(0.147, 0.012, 8, 32).rotateY(Math.PI / 2).scale(1, 1.02, 1.12), mat('#f2b705', 0.3)));
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.149, 24, 8, Math.PI * 0.22, Math.PI * 0.56, Math.PI * 0.4, Math.PI * 0.2).scale(1, 1.02, 1.12), mat('#3a5566', 0.05, 0.8));
+  h.add(visor);
+  return h;
 }
 
 function setVisible(g, skin, on) {
@@ -109,7 +137,8 @@ export function updateSkins(dt, center, limit) {
     const speed = moved > 3 || dt === 0 ? 0 : moved / dt;
     s.speed += (speed - s.speed) * Math.min(1, dt * 10);
     const lying = Math.abs(g.rotation.x) > 1;
-    const next = lying || s.speed < 0.3 ? 'idle' : s.speed > 3.6 ? 'run' : 'walk';
+    const posed = g.userData.ride ? POSES.ride : g.userData.sit ? POSES.sit : null;
+    const next = posed || lying || s.speed < 0.3 ? 'idle' : s.speed > 3.6 ? 'run' : 'walk';
     if (next !== s.current) {
       s.actions[next].reset().setEffectiveWeight(1).play().crossFadeFrom(s.actions[s.current], 0.2, false);
       s.current = next;
@@ -117,6 +146,17 @@ export function updateSkins(dt, center, limit) {
     if (next === 'walk') s.actions.walk.timeScale = THREE.MathUtils.clamp(s.speed / 1.5, 0.6, 1.8);
     if (next === 'run') s.actions.run.timeScale = THREE.MathUtils.clamp(s.speed / 4.5, 0.8, 1.5);
     s.mixer.update(lying ? 0 : dt);
+    if (posed && !lying) pose(g, s, posed);
+    if (g.userData.ride && !s.helmet) s.holder.add((s.helmet = helmet()));
+    if (s.helmet) {
+      s.helmet.visible = !!g.userData.ride && !g.userData.fp;
+      if (s.helmet.visible) {
+        s.holder.updateWorldMatrix(true, true);
+        s.helmet.position.copy(s.holder.worldToLocal(s.head.getWorldPosition(v)));
+        s.helmet.position.y += 0.06; s.helmet.position.z += 0.02;
+      }
+    }
+    if (s.head) s.head.scale.setScalar(g.userData.fp ? 0.01 : 1);
     // arma na mão e braço esticado ao atirar
     if (g.userData.gun && !s.gun && s.hand) {
       s.gun = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.3), metal);

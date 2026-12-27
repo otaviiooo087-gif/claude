@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWorld, nodes, roads, solids, rnd, ROAD } from './world.js';
+import { buildWorld, nodes, roads, solids, rnd, ROAD, RIO_X, RIO_Z, SP_X, SP_Z, RIO_NAMES, SP_NAMES } from './world.js';
 import { Vehicle, makePerson, walk, collide } from './actors.js';
 import { makeSky, SUN_DIR } from './sky.js';
 import { initAudio, updateAudio, toggleMute, beep, shotSound, crashSound, thudSound } from './audio.js';
@@ -11,16 +11,18 @@ import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
 import { createImpacts } from './impacto.js';
+import { sitters, VILA } from './vila.js';
+import { TOWNS } from './cidades.js';
 import { createCity } from './cidade.js';
 import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 document.body.prepend(renderer.domElement);
 const mobile = matchMedia('(pointer: coarse)').matches;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.8;
+renderer.toneMappingExposure = 0.86;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -40,12 +42,12 @@ scene.add(sky.mesh);
 // reflexos: uma foto do próprio céu
 scene.environment = environment(renderer);
 scene.environmentIntensity = 0.75;
-const hemi = new THREE.HemisphereLight('#cfe4ff', '#8a7a62', 0.45);
+const hemi = new THREE.HemisphereLight('#bcd8ff', '#8a7358', 0.38);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight('#ffe3b8', 3.1);
+const sun = new THREE.DirectionalLight('#ffdcab', 3.6);
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 });
+Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 10, far: 300 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 const animateWorld = buildWorld(scene);
@@ -68,8 +70,8 @@ const parked = [
   new Vehicle(scene, 'car', -30, 45, Math.PI / 2, '#c1121f'),
   new Vehicle(scene, 'moto', -37, -18, 0, '#3a86ff'),
   new Vehicle(scene, 'car', 30, 105, Math.PI / 2, '#eeeeee'),
-  new Vehicle(scene, 'moto', 862, 32, Math.PI / 2, '#ffbe0b'),
-  new Vehicle(scene, 'taxi', 945, 45, Math.PI / 2),
+  new Vehicle(scene, 'moto', 3062, 32, Math.PI / 2, '#ffbe0b'),
+  new Vehicle(scene, 'taxi', 3145, 45, Math.PI / 2),
   new Vehicle(scene, 'car', -230, 105, 0, '#3a0ca3'),
   new Vehicle(scene, 'boat', -56.2, 172, 0, '#d62828'),
 ];
@@ -120,6 +122,38 @@ for (let i = 0; i < 44; i++) {
 
 const cops = [];
 
+// gente sentada nas calçadas, moradores andando, motos paradas e motoqueiros nos bairros novos
+for (const t of sitters) {
+  const m = makePerson(colors[Math.floor(rnd() * 6)], '#394053', SKINS[Math.floor(rnd() * 4)], { female: rnd() < 0.4 });
+  m.position.set(t.x, -0.02, t.z); m.rotation.y = t.turn; m.userData.sit = true; scene.add(m);
+}
+for (const [n, t] of [VILA, ...TOWNS.map((t) => ({ ...t, z: -40 }))].entries()) {
+  for (let i = 0; i < 9; i++) {
+    const x = t.x0 + 20 + i * ((t.x1 - t.x0 - 40) / 9), z = t.z + (i % 2 ? 8.9 : -8.9);
+    const p = { mesh: makePerson(colors[(i + n) % 6], '#394053', SKINS[(i + n) % 4], { female: i % 2 === 0 }),
+      a: { x: x - 7, z }, b: { x: x + 7, z }, t: rnd(), dir: 1, speed: 0.7 + rnd() * 0.8, down: 0 };
+    scene.add(p.mesh); people.push(p);
+  }
+  const bikes = ['#c1121f', '#1d4e89', '#e85d04', '#1c1e21'];
+  for (let i = 0; i < 4; i++) {
+    const c = new Vehicle(scene, 'moto', t.x0 + 34 + i * ((t.x1 - t.x0 - 60) / 4), t.z + (i % 2 ? 6 : -6), Math.PI / 2 + (i % 2 ? 0.5 : -0.5), bikes[(i + n) % 4]);
+    parked.push(c);
+  }
+}
+{
+  const at = (x, z) => nodes.find((n) => n.x === x && n.z === z), a = at(VILA.x0, VILA.z), b = at(VILA.x1, VILA.z);
+  for (let i = 0; i < 4; i++) {
+    const [from, to] = i % 2 ? [b, a] : [a, b], t = 0.15 + i * 0.2;
+    const c = new Vehicle(scene, 'moto', from.x + (to.x - from.x) * t, from.z, 0, ['#c1121f', '#2b9348', '#3a86ff', '#f2b705'][i]);
+    if (c.rider) c.rider.visible = true;
+    Object.assign(c, { from, to, cruise: 9 + i });
+    traffic.push(c);
+  }
+}
+// moto do protagonista no começo do bairro
+const vilaBike = new Vehicle(scene, 'moto', VILA.x0 + 22, VILA.z + 3.5, Math.PI / 2, '#e85d04');
+parked.push(vilaBike);
+
 const crime = createCrime({
   scene, player, people, say, beep, shotSound,
   api: {
@@ -149,12 +183,12 @@ const MISSIONS = [
   { text: 'Leve a encomenda até o quiosque na orla', x: 60, z: 110, pay: 300 },
   { text: 'Vá até a praça dos arcos e pegue a moto azul', x: -37, z: -18, pay: 100, done: () => player.car === parked[1] },
   { text: 'Corra até a entrada da rodovia antes do tempo acabar', x: 190, z: -40, pay: 500, time: 40 },
-  { text: 'Pegue a estrada até São Paulo e entregue no museu suspenso', x: 862, z: 0, pay: 900 },
+  { text: 'Pegue a estrada até São Paulo e entregue no museu suspenso', x: 3062, z: 0, pay: 900 },
   { text: 'O cliente chamou a polícia! Despiste as viaturas', pay: 1500, wanted: 2, done: () => wanted === 0, end: 'Fim do capítulo 1!' },
-  { text: 'Capítulo 2: leve o envelope ao bairro oriental', x: 1125, z: -80, pay: 600 },
-  { text: 'Pegue o táxi amarelo ao lado do parque', x: 945, z: 45, pay: 0, done: () => player.car?.kind === 'taxi' },
-  { text: 'De táxi, leve o passageiro ao estádio paulistano', x: 937, z: 120, pay: 800, veh: 'taxi' },
-  { text: 'Corrida de motoboy: passe por todos os pontos', route: [[825, 120], [825, -120], [1050, -120], [1200, 40], [1125, 200]], pay: 1500, time: 90 },
+  { text: 'Capítulo 2: leve o envelope ao bairro oriental', x: 3325, z: -80, pay: 600 },
+  { text: 'Pegue o táxi amarelo ao lado do parque', x: 3145, z: 45, pay: 0, done: () => player.car?.kind === 'taxi' },
+  { text: 'De táxi, leve o passageiro ao estádio paulistano', x: 3137, z: 120, pay: 800, veh: 'taxi' },
+  { text: 'Corrida de motoboy: passe por todos os pontos', route: [[3025, 120], [3025, -120], [3250, -120], [3400, 40], [3325, 200]], pay: 1500, time: 90 },
   { text: 'Volte ao Rio e busque a mala no porto', x: -300, z: 75, pay: 1200 },
   { text: 'Leve a mala até o estádio carioca', x: -225, z: 0, pay: 1000 },
   { text: 'Era uma armadilha! Despiste a polícia', pay: 3000, wanted: 3, done: () => wanted === 0, end: 'Fim do capítulo 2!' },
@@ -164,9 +198,9 @@ const MISSIONS = [
   { text: 'Vá à sede e recrute um capanga', x: -37, z: 48, pay: 500, done: () => crime.state.crew >= 1 },
   { text: 'Tome a Favela do Morro', x: -190, z: -150, pay: 2000, done: () => crime.state.turf.has(1) },
   { text: 'Elimine o gerente dos Corvos nos arcos', x: -37, z: -30, pay: 2500, boss: [-37, -18], done: () => crime.bossDead() },
-  { text: 'Expanda para SP: tome o Bairro Oriental', x: 1125, z: -40, pay: 3000, done: () => crime.state.turf.has(3) },
-  { text: 'Tome a área do Estádio Paulistano', x: 937, z: 120, pay: 3000, done: () => crime.state.turf.has(4) },
-  { text: 'Derrube o chefão do Sindicato no aeroporto de SP', x: 560, z: 60, pay: 10000, boss: [560, 55], done: () => crime.bossDead(), end: 'Você é o novo chefão!' },
+  { text: 'Expanda para SP: tome o Bairro Oriental', x: 3325, z: -40, pay: 3000, done: () => crime.state.turf.has(3) },
+  { text: 'Tome a área do Estádio Paulistano', x: 3137, z: 120, pay: 3000, done: () => crime.state.turf.has(4) },
+  { text: 'Derrube o chefão do Sindicato no aeroporto de SP', x: 2760, z: 60, pay: 10000, boss: [2760, 55], done: () => crime.bossDead(), end: 'Você é o novo chefão!' },
 ];
 let mission = 0, step = 0, timer = 0, money = 0, wanted = 0, calm = 0, caught = 0, msgTime = 0;
 
@@ -215,7 +249,7 @@ function updateMission(dt, pos) {
 // ---------- cartões-postais escondidos ----------
 const CARDS = [
   [-262, 0], [-262, 80], [-340, 135], [-200, -100], [-37, 0], [37, -80], [100, 150], [190, -135],
-  [450, -40], [787, -80], [862, 80], [937, 160], [1012, 0], [1087, -40], [1200, 200],
+  [2650, -40], [2987, -80], [3062, 80], [3137, 160], [3212, 0], [3287, -40], [3400, 200],
 ];
 const found = new Set();
 const cardGeo = new THREE.BoxGeometry(1.4, 1, 0.12);
@@ -252,6 +286,7 @@ function save() {
 const keys = {};
 let started = false;
 function press(code) {
+  if (code === 'KeyV') { firstPerson = !firstPerson; return say(firstPerson ? 'Visão em primeira pessoa (dentro do veículo)' : 'Visão de trás', 1.2); }
   if (impacts.fallen && (code === 'KeyE' || code === 'KeyP' || code === 'KeyG')) return;
   if (code === 'KeyE') interact();
   if (code === 'KeyG') (openAt ? closeMenu() : showMenu(city.gps()));
@@ -279,12 +314,12 @@ function showMenu([title, options]) {
 }
 function airportMenu() {
   const p = player.mesh.position;
-  const at = [290, 560].findIndex((x) => Math.hypot(p.x - x, p.z - 27) < 5);
+  const at = [290, 2760].findIndex((x) => Math.hypot(p.x - x, p.z - 27) < 5);
   if (player.car || at < 0) return null;
   return [at ? 'Aeroporto de São Paulo' : 'Aeroporto do Rio', [[`Voar para ${at ? 'o Rio' : 'São Paulo'} — R$ 200`, () => {
     if (money < 200) return say('Dinheiro insuficiente', 1.5);
     money -= 200; wanted = 0; closeMenu(); first = true;
-    p.set(at ? 290 : 560, 0, 24); say(at ? 'Bem-vindo ao Rio' : 'Bem-vindo a São Paulo', 2.5);
+    p.set(at ? 290 : 2760, 0, 24); say(at ? 'Bem-vindo ao Rio' : 'Bem-vindo a São Paulo', 2.5);
   }]]];
 }
 function shopEffect(fx, spot) {
@@ -358,6 +393,14 @@ for (const b of document.querySelectorAll('[data-k]')) {
   for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => (keys[k] = false));
 }
 $('play').onclick = () => { $('start').style.display = 'none'; $('play').blur(); started = true; initAudio(); };
+// atalho: começa montado na moto, no bairro novo
+$('vila').onclick = () => {
+  $('play').click(); $('vila').blur();
+  if (player.car) { player.car.v = 0; enterExit(); }
+  vilaBike.pos.set(VILA.x0 + 22, 0, VILA.z + 3.5); vilaBike.h = vilaBike.mesh.rotation.y = Math.PI / 2;
+  player.mesh.position.set(vilaBike.pos.x - 1.5, 0, vilaBike.pos.z);
+  enterExit();
+};
 
 const down = (...c) => (c.some((k) => keys[k]) ? 1 : 0);
 function nearest() {
@@ -379,6 +422,7 @@ function enterExit() {
       player.h = c.h; c.v = 0; player.mesh.visible = true; player.car = null;
       return;
     }
+    player.h = c.h; dismount(); c.pitch = 0;
     player.mesh.position.set(c.pos.x + Math.cos(c.h) * 2.5, 0, c.pos.z - Math.sin(c.h) * 2.5);
     collide(player.mesh.position, 0.5);
     player.h = c.h; c.v = 0; c.mesh.rotation.z = 0;
@@ -391,7 +435,22 @@ function enterExit() {
   const i = traffic.indexOf(c);
   if (i >= 0) { traffic.splice(i, 1); parked.push(c); addWanted(1); }  // tomar carro na rua chama a polícia
   player.car = player.last = c; player.mesh.visible = false;
-  if (c.me) { c.rider.visible = false; c.me.visible = true; } else if (c.rider) c.rider.visible = true;
+  if (c.me) { c.rider.visible = false; c.me.visible = true; }
+  else if (c.kind === 'moto') {                                  // o próprio personagem monta na moto
+    c.rider.visible = false; c.pitch = 0;
+    player.mesh.visible = true; player.mesh.userData.ride = c; seatRider(c);
+  } else if (c.rider) c.rider.visible = true;
+}
+const seat = new THREE.Vector3();
+function seatRider(c) {
+  const m = player.mesh;
+  m.rotation.order = 'YXZ'; m.rotation.copy(c.mesh.rotation);
+  m.position.copy(c.mesh.position).add(seat.set(0, 0, -0.27).applyEuler(c.mesh.rotation));
+}
+function dismount() {
+  const m = player.mesh;
+  if (!m.userData.ride) return;
+  m.userData.ride = null; m.userData.fp = false; m.rotation.set(0, player.h, 0);
 }
 
 function addWanted(n) {
@@ -491,8 +550,8 @@ function arrest() {
 function respawn(cost) {
   money = Math.max(0, money - cost); wanted = 0; caught = 0; closeMenu();
   if (player.car) { player.car.v = 0; enterExit(); }
-  const sp = player.mesh.position.x > 500;
-  player.mesh.position.set(sp ? 790 : -45, 0, 46);
+  const sp = player.mesh.position.x > 1500;
+  player.mesh.position.set(sp ? 2990 : -45, 0, 46);
   // a fuga precisa ser refeita
   if (MISSIONS[mission]?.wanted) startMission(mission);
 }
@@ -501,13 +560,21 @@ function updatePlayer(dt) {
   const gas = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
   const steer = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
   if (player.car) {
-    const c = player.car, impact = c.drive(dt, gas, steer, down('Space'));
+    const c = player.car, impact = c.drive(dt, gas, steer * (1 - (c.pitch || 0) * 0.8), down('Space'));
     impacts.wallHit(c, impact);
     impacts.carHits(c, [...traffic, ...parked, ...cops]);
     if (!player.car) return;                                   // arremessado da moto
     const hop = impacts.bumpRide(dt, c);
     c.pos.y = c.kind === 'boat' ? Math.sin(performance.now() / 400) * 0.1 : ground(c.pos.x, c.pos.z) + hop;
-    player.mesh.position.set(c.pos.x, 0, c.pos.z);
+    if (c.kind === 'moto') {
+      const grau = down('KeyR') && c.v > 4 ? 0.72 : 0;                // empinar
+      if (grau && !c.pitch) say('Grau!', 0.9);
+      c.pitch = (c.pitch || 0) + (grau - (c.pitch || 0)) * Math.min(1, dt * (grau ? 2.4 : 6));
+      if (c.pitch < 0.01) c.pitch = 0;
+      c.mesh.rotation.x -= c.pitch;
+      c.mesh.position.y += 0.72 * Math.sin(c.pitch);                  // gira em torno da roda de trás
+      seatRider(c);
+    } else player.mesh.position.set(c.pos.x, 0, c.pos.z);
     return;
   }
   player.boost = Math.max(0, (player.boost || 0) - dt);
@@ -525,40 +592,59 @@ function updatePlayer(dt) {
 // põe todo mundo na altura do terreno
 function settle() {
   const lift = (m) => (m.position.y = ground(m.position.x, m.position.z));
-  if (!impacts.fallen) lift(player.mesh); else player.mesh.position.y = ground(player.mesh.position.x, player.mesh.position.z) + 0.25;
+  if (!impacts.fallen) { if (!player.mesh.userData.ride) lift(player.mesh); } else player.mesh.position.y = ground(player.mesh.position.x, player.mesh.position.z) + 0.25;
   for (const p of people) if (!p.dead && !(p.down > 0)) lift(p.mesh);
   for (const a of [...crime.foes, ...crime.crew]) if (!a.dead) lift(a.mesh);
-  for (const c of [...cops, ...parked]) if (c.kind !== 'boat') lift(c.mesh);
+  for (const c of [...cops, ...parked]) if (c.kind !== 'boat' && c !== player.car) lift(c.mesh);
   for (const g of romance.girls) lift(g);
 }
 
 // ---------- câmera, clima e HUD ----------
 const camPos = new THREE.Vector3(), look = new THREE.Vector3();
 let first = true;
+let firstPerson = false;
+const eye = new THREE.Vector3();
 function updateCamera(dt) {
   const c = player.car, pos = c ? c.pos : player.mesh.position, h = c ? c.h : player.h;
-  let dist = c ? 11 + Math.abs(c.v) * 0.12 : 4.8;
+  const inside = firstPerson && c && (c.kind === 'moto' || c.me);
+  player.mesh.userData.fp = inside && c.kind === 'moto';
+  if (c?.me) c.me.visible = !inside;
+  const near = inside ? 0.1 : 0.5;
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+  if (inside) {
+    eye.set(c.kind === 'moto' ? 0 : 0.37 * -1, c.kind === 'moto' ? 1.66 : 1.5, c.kind === 'moto' ? -0.08 : 0.05).applyEuler(c.mesh.rotation);
+    camera.position.copy(c.mesh.position).add(eye);
+    const k = impacts.shake * 0.3;
+    camera.position.y += (Math.random() - 0.5) * k;
+    look.set(pos.x + Math.sin(h) * 9, camera.position.y - (c.kind === 'moto' ? 3.9 : 1.4) + (c.pitch || 0) * 6, pos.z + Math.cos(h) * 9);
+    camera.lookAt(look); first = true;
+    return;
+  }
+  const bike = c?.kind === 'moto';
+  let dist = bike ? 3.3 + Math.abs(c.v) * 0.035 : c ? 7.2 + Math.abs(c.v) * 0.08 : 3.1;
   // aproxima a câmera quando há parede entre ela e o jogador
   for (let d = 2; d < dist; d += 0.5) {
     const x = pos.x - Math.sin(h) * d, z = pos.z - Math.cos(h) * d;
     if (solids.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.x1 - b.x0 > 3)) { dist = Math.max(2.5, d - 0.5); break; }
   }
   camPos.set(pos.x - Math.sin(h) * dist, 0, pos.z - Math.cos(h) * dist);
-  camPos.y = Math.max(pos.y + (c ? 5 : 3), ground(camPos.x, camPos.z) + 3);
+  camPos.y = Math.max(pos.y + (bike ? 2.15 : c ? 3.1 : 2.25), ground(camPos.x, camPos.z) + (bike ? 2 : c ? 2.8 : 2.1));
+  if (!c) { camPos.x -= Math.cos(h) * 0.45; camPos.z += Math.sin(h) * 0.45; }       // a pé, câmera por cima do ombro
   camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 6));
   const k = impacts.shake;
   camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
   first = false;
-  look.set(pos.x, pos.y + (c ? 1.8 : 1.6), pos.z);
+  look.set(pos.x, pos.y + (bike ? 1.3 : c ? 1.5 : 1.55), pos.z);
+  if (!c) { look.x -= Math.cos(h) * 0.45; look.z += Math.sin(h) * 0.45; }
   camera.lookAt(look);
 }
 
 function updateWeather(dt, pos) {
-  const k = THREE.MathUtils.clamp((pos.x - 300) / 350, 0, 1);
+  const k = THREE.MathUtils.clamp((pos.x - 2500) / 350, 0, 1);
   scene.fog.color.lerpColors(HAZE_RIO, HAZE_SP, k);
   sky.uniforms.overcast.value = k;
   sky.mesh.position.copy(camera.position);
-  sun.intensity = 3.1 - 2.2 * k;
+  sun.intensity = 3.6 - 2.6 * k;
   scene.environmentIntensity = 0.75 - 0.2 * k;
   // a sombra acompanha o jogador
   sun.target.position.set(pos.x, 0, pos.z);
@@ -582,6 +668,72 @@ function updateWeather(dt, pos) {
 }
 
 const mini = $('map').getContext('2d'), big = $('bigmap').getContext('2d');
+// velocímetro com marcha, como painel de moto
+const gauge = $('gauge'), dial = gauge.getContext('2d');
+const face = document.createElement('canvas'); face.width = face.height = 360;
+{
+  const g = face.getContext('2d'), a = (k) => Math.PI * (0.75 + 1.5 * k);
+  g.translate(180, 180); g.fillStyle = '#0c0e12e6'; g.beginPath(); g.arc(0, 0, 176, 0, 7); g.fill();
+  g.strokeStyle = '#aeb4bd'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 172, 0, 7); g.stroke();
+  g.fillStyle = '#fff'; g.font = '700 26px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let v = 0; v <= 160; v += 10) {
+    const t = a(v / 160), big = v % 20 === 0;
+    g.strokeStyle = v >= 130 ? '#ff4d3d' : '#e8eaee'; g.lineWidth = big ? 6 : 3;
+    g.beginPath(); g.moveTo(Math.cos(t) * (big ? 138 : 148), Math.sin(t) * (big ? 138 : 148)); g.lineTo(Math.cos(t) * 162, Math.sin(t) * 162); g.stroke();
+    if (big) g.fillText(v, Math.cos(t) * 112, Math.sin(t) * 112);
+  }
+  g.font = '600 20px system-ui'; g.fillStyle = '#9aa1ab'; g.fillText('km/h', 0, 70);
+}
+let grauMeters = 0, grauBest = 0;
+function updateGauge(dt) {
+  const c = player.car, show = !!c && c.kind !== 'boat';
+  gauge.style.display = show ? 'block' : 'none';
+  const up = c?.pitch > 0.12;
+  if (up) grauMeters += Math.abs(c.v) * dt;
+  else if (grauMeters > 0) {
+    if (grauMeters > grauBest && grauMeters > 10) { grauBest = grauMeters; say(`Recorde de grau: ${Math.round(grauBest)} m`, 2); }
+    grauMeters = 0;
+  }
+  $('grau').style.display = up ? 'block' : 'none';
+  if (up) $('grau').textContent = `GRAU ${Math.round(c.pitch * 57.3)}° · ${Math.round(grauMeters)} m`;
+  if (!show) return;
+  const kmh = Math.abs(c.v) * 3.6, t = Math.PI * (0.75 + 1.5 * Math.min(1, kmh / 160));
+  dial.clearRect(0, 0, 360, 360); dial.drawImage(face, 0, 0);
+  dial.strokeStyle = '#ff5a1f'; dial.lineWidth = 8; dial.lineCap = 'round';
+  dial.beginPath(); dial.moveTo(180, 180); dial.lineTo(180 + Math.cos(t) * 140, 180 + Math.sin(t) * 140); dial.stroke();
+  dial.fillStyle = '#1b1f26'; dial.beginPath(); dial.arc(180, 180, 34, 0, 7); dial.fill();
+  dial.fillStyle = '#ffb020'; dial.font = '800 40px system-ui'; dial.textAlign = 'center'; dial.textBaseline = 'middle';
+  dial.fillText(c.v < -0.5 ? 'R' : kmh < 1 ? 'N' : Math.min(5, 1 + Math.floor(kmh / 28)), 180, 182);
+  dial.fillStyle = '#fff'; dial.font = '800 46px system-ui'; dial.fillText(Math.round(kmh), 180, 300);
+}
+
+// placa com o nome da rua onde você está
+let streetKey = '';
+function updateStreet(pos) {
+  const near = (list, v) => list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best] - v) ? i : best), 0);
+  const town = TOWNS.find((t) => pos.x > t.x0 - 10 && pos.x < t.x1 + 10);
+  let name, area;
+  if (town) [name, area] = ['Av. Central', town.name];
+  else if (pos.z < -135 && pos.x > -82 && pos.x < 160) [name, area] = ['R. Aurora', 'Vila Aurora · Rio de Janeiro'];
+  else if (pos.x > 200 && pos.x < 2900) [name, area] = ['Via Dutra', 'Rodovia federal'];
+  else {
+    const sp = pos.x > 1500, xs = sp ? SP_X : RIO_X, zs = sp ? SP_Z : RIO_Z, names = sp ? SP_NAMES : RIO_NAMES;
+    const i = near(xs, pos.x), j = near(zs, pos.z), along = Math.abs(pos.z - zs[j]) < Math.abs(pos.x - xs[i]);
+    name = names[(along ? j : i + 3) % names.length]; area = sp ? 'São Paulo' : 'Rio de Janeiro';
+  }
+  if (name + area === streetKey) return;
+  streetKey = name + area;
+  $('street').firstChild.textContent = name; $('street').lastChild.textContent = area;
+}
+
+function placeName(x, z) {
+  const t = TOWNS.find((t) => x > t.x0 - 10 && x < t.x1 + 10);
+  if (t) return t.name;
+  if (x < 250) return x < -225 ? 'Porto' : z < -135 && x > -80 ? 'Vila Aurora · Rio' : 'Rio de Janeiro';
+  if (x > 2850) return 'São Paulo';
+  const next = TOWNS.find((t) => t.x0 > x);
+  return `Via Dutra · ${next ? next.name : 'São Paulo'} ${Math.max(1, Math.round(((next ? next.x0 : 2950) - x) / 100) / 10).toLocaleString('pt-BR')} km`;
+}
 function drawMap(map, pos, center, s) {
   const { width: W, height: H } = map.canvas;
   const px = (x) => W / 2 + (x - center.x) * s, pz = (z) => H / 2 + (z - center.z) * s;
@@ -595,7 +747,7 @@ function drawMap(map, pos, center, s) {
   };
   if (map === big) {
     map.fillStyle = '#fff'; map.font = '700 16px system-ui'; map.textAlign = 'center';
-    for (const [name, x, z] of [['RIO', -75, -150], ['RODOVIA', 450, -70], ['SÃO PAULO', 975, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 862, 0], ['oriental', 1125, -80], ['favela', -190, -180], ['aeroporto', 290, 60], ['aeroporto', 560, 60], ['estádio', 937, 160]])
+    for (const [name, x, z] of [['RIO', -75, -150], ['Resende', 820, -75], ['Aparecida', 1500, -130], ['São José dos Campos', 2190, -75], ['SÃO PAULO', 3175, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 3062, 0], ['oriental', 3325, -80], ['favela', -190, -180], ['aeroporto', 290, 60], ['aeroporto', 2760, 60], ['estádio', 3137, 160]])
       map.fillText(name, px(x), pz(z));
     cards.forEach((c, i) => !found.has(i) && dot(c.position.x, c.position.z, '#ff9f1c', 4));
   }
@@ -659,8 +811,10 @@ function frame(now) {
     if (msgTime > 0 && (msgTime -= dt) <= 0) $('msg').textContent = '';
     $('money').textContent = `R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
     $('stars').textContent = '★'.repeat(wanted);
-    $('speed').textContent = player.car ? `${Math.round(Math.abs(player.car.v) * 3.6)} km/h` : '';
-    $('place').textContent = pos.x < 250 ? (pos.x < -225 ? 'Porto' : 'Rio de Janeiro') : pos.x > 700 ? 'São Paulo' : 'Rodovia';
+    $('speed').textContent = '';
+    updateGauge(dt);
+    updateStreet(pos);
+    $('place').textContent = placeName(pos.x, pos.z);
     $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
   updateSkins(dt, pos, mobile || lowQuality ? 14 : 30);
@@ -668,7 +822,7 @@ function frame(now) {
   updateWeather(dt, pos);
   updateAudio(player.car?.v || 0, !!player.car, cops.some((c) => c.pos.distanceTo(pos) < 90), pos.x, pos.z);
   drawMap(mini, pos, pos, 0.6);
-  if (document.body.classList.contains('bigmap')) drawMap(big, pos, { x: 440, z: 20 }, 0.56);
+  if (document.body.classList.contains('bigmap')) drawMap(big, pos, pos, 0.56);
   if (post) post.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -685,7 +839,7 @@ function boot(data) {
   if (!d?.mission && !found.size) return;
   $('play').textContent = 'CONTINUAR';
   $('new').style.display = 'inline-block';
-  if ((mission >= 5 && mission <= 10) || mission >= 19) player.mesh.position.set(855, 0, 34);
+  if ((mission >= 5 && mission <= 10) || mission >= 19) player.mesh.position.set(3055, 0, 34);
 }
 $('new').onclick = () => {
   money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); startMission(0); save();
