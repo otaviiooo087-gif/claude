@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
 import { PIER } from './beach.js';
 import { register } from './skins.js';
-import { buildCar, buildBike, wheel, STYLE_NAMES } from './carros.js';
+import { buildCar, buildBike, buildDriver, wheel, STYLE_NAMES } from './carros.js';
 
 const mats = {};
 const std = (c, roughness = 0.8, metalness = 0) =>
@@ -151,6 +151,14 @@ export class Vehicle {
     } else {
       const mix = STYLE_NAMES.includes(styleName) ? styleName : kind === 'car' ? STYLE_NAMES[cars++ % STYLE_NAMES.length] : 'sedan';
       this.lights = buildCar(g, kind, mix, color);
+      const r = (this.rider = new THREE.Group());
+      buildDriver(r, kind, mix);
+      bake(r);
+      const me = (this.me = new THREE.Group());           // o protagonista ao volante
+      buildDriver(me, kind, mix, true);
+      bake(me);
+      me.visible = false; g.add(me);
+      r.visible = kind === 'police'; g.add(r);
     }
     bake(g, this.lights);
     g.position.set(x, 0, z); g.rotation.y = h; scene.add(g);

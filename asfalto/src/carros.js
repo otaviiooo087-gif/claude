@@ -10,7 +10,7 @@ const std = (c, roughness = 0.6, metalness = 0) => (mats[c + roughness + metalne
 const paint = (c) => (mats['p' + c] ||= new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 }));
 const cached = (k, f) => (geos[k] ||= f());
 const rbox = (w, h, d, r = 0.02) => cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, r));
-const glass = () => std('#1b2a35', 0.07, 0.55), black = () => std('#121315', 0.75), chrome = () => std('#d5d9dd', 0.18, 0.95);
+const glass = () => (mats.glass ||= new THREE.MeshPhysicalMaterial({ color: '#1d2d38', roughness: 0.03, metalness: 0.45, transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.6 })), black = () => std('#121315', 0.75), chrome = () => std('#d5d9dd', 0.18, 0.95);
 const lamp = (c, glow) => (mats['l' + c] ||= new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: glow, roughness: 0.15, metalness: 0.2 }));
 
 function add(g, geo, mat, x = 0, y = 0, z = 0) {
@@ -53,7 +53,7 @@ const MODELS = {
     cab: [[-0.6, 1.08], [-0.48, 1.68], [0.18, 1.74], [0.55, 1.68], [1.08, 1.04]], roof: [-0.48, 0.55], pillars: [0.02] },
 };
 export const STYLE_NAMES = ['popular', 'quadrado', 'sedan', 'picapinha', 'hatch', 'besouro', 'suv', 'perua', 'pickup'];
-const R = 0.45, ARCH = 0.55;
+const R = 0.37, ARCH = 0.45;
 
 function at(table, z, k) {
   if (z <= table[0][0]) return table[0][k];
@@ -107,7 +107,7 @@ function bodyGeo(m) {
     for (const a of m.axles) if (Math.abs(z - a) < ARCH) low = Math.max(low, R + Math.sqrt(ARCH * ARCH - (z - a) ** 2) * 0.98);
     low = Math.min(low, top - 0.12);
     const mid = low + (top - low) * 0.55;
-    return mirror([[0, low], [w * 0.86, low], [w * 0.97, low + 0.07], [w, mid], [w * 0.985, top - 0.13], [w * 0.93, top - 0.035], [w * 0.8, top + 0.01], [0, top + 0.05]], z);
+    return mirror([[0, low], [w * 0.82, low], [w * 0.93, low + 0.025], [w * 0.985, low + 0.11], [w, mid], [w * 0.99, top - 0.17], [w * 0.965, top - 0.085], [w * 0.91, top - 0.025], [w * 0.8, top + 0.012], [w * 0.45, top + 0.045], [0, top + 0.058]], z);
   }));
 }
 
@@ -158,6 +158,8 @@ export function wheel(g, x, y, z, r, w) {
   });
   add(g, tyre, black(), x, y, z);
   add(g, dish, std('#2b2e32', 0.45, 0.8), x, y, z);
+  add(g, cached(`disc${r},${w}`, () => new THREE.CylinderGeometry(r * 0.42, r * 0.42, w * 0.78, 20).rotateZ(Math.PI / 2)), std('#7d8288', 0.35, 0.9), x, y, z);
+  add(g, rbox(w * 0.8, r * 0.2, r * 0.3, 0.02), std('#b02a22', 0.5, 0.3), x, y + r * 0.14, z - r * 0.34);
   add(g, alloy, chrome(), x, y, z);
 }
 
@@ -247,6 +249,20 @@ export function buildCar(g, kind, style, color) {
   const n = made++ % 4;
   add(g, cached('plate', () => new THREE.PlaneGeometry(0.46, 0.158)), plate(n), 0, 0.5, front + 0.056);
   add(g, cached('plate', () => new THREE.PlaneGeometry(0.46, 0.158)), plate(n), 0, 0.77, rear - 0.052).rotation.y = Math.PI;
+  // interior visto pelos vidros
+  const seatZ = m.cab.at(-1)[0] - 1.25, belt = at(m.body, seatZ, 1), trim = std('#2a2c30', 0.85), cloth = std('#3b3f46', 0.95);
+  add(g, rbox(wAt(seatZ) * 1.68, 0.14, 0.34, 0.05), trim, 0, at(m.body, seatZ + 0.82, 1) + 0.09, seatZ + 0.82);          // painel
+  add(g, cached('steer', () => new THREE.TorusGeometry(0.16, 0.022, 8, 20)), black(), -0.37, belt + 0.17, seatZ + 0.62).rotation.x = -0.45;
+  for (const sx of [-0.37, 0.37]) {
+    add(g, rbox(0.46, 0.46, 0.13, 0.06), cloth, sx, belt + 0.17, seatZ - 0.17);
+    add(g, rbox(0.22, 0.15, 0.09, 0.04), cloth, sx, belt + 0.47, seatZ - 0.19);
+  }
+  if (name !== 'pickup' && name !== 'picapinha') add(g, rbox(wAt(seatZ) * 1.6, 0.34, 0.14, 0.06), cloth, 0, belt + 0.13, seatZ - 0.95);   // banco de trás
+  add(g, rbox(0.2, 0.05, 0.05), chrome(), 0, at(m.cab, seatZ + 0.55, 1) - 0.13, seatZ + 0.55);                          // retrovisor interno
+  // limpadores e antena
+  const wz = m.cab.at(-1)[0];
+  for (const sx of [-0.35, 0.22]) add(g, rbox(0.46, 0.018, 0.022, 0.008), black(), sx, at(m.body, wz - 0.06, 1) + 0.075, wz - 0.06).rotation.y = 0.18;
+  if (!classic) add(g, rbox(0.012, 0.3, 0.012, 0.004), black(), 0.4, at(m.cab, m.roof[0] + 0.15, 1) + 0.17, m.roof[0] + 0.15).rotation.x = -0.5;
   add(g, cached('exhaust', () => new THREE.CylinderGeometry(0.055, 0.055, 0.22, 10).rotateX(Math.PI / 2)), chrome(), 0.55, 0.42, rear + 0.04);
 
   const doors = (mat, w, h, y, z = -0.02, out = 0.014) => {
@@ -304,4 +320,18 @@ export function buildBike(g, color) {
   tube([-0.16, 0.95, -0.82], [0.16, 0.95, -0.82], 0.015, chrome());
   for (const s of [-1, 1]) tube([s * 0.16, 0.95, -0.82], [s * 0.13, 0.86, -0.55], 0.015, chrome());
   add(g, cached('plate', () => new THREE.PlaneGeometry(0.46, 0.158)), plate(made++ % 4), 0, 0.64, -0.93).rotation.y = Math.PI;
+}
+
+// motorista sentado (volante à esquerda)
+const SKIN = ['#c68a63', '#8d5a3b', '#e0ac86', '#6b4330'], SHIRT = ['#2f4a6b', '#e6e4de', '#7a2e2e', '#2e3033', '#3f6b4a'];
+let drivers = 0;
+export function buildDriver(g, kind, style, me = false) {
+  const name = kind === 'police' ? 'suv' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name], n = drivers++;
+  const z = m.cab.at(-1)[0] - 1.23, belt = at(m.body, z, 1);
+  if (me) drivers = n;
+  const skin = std(SKIN[me ? 1 : n % 4], 0.6), shirt = std(me ? '#17181a' : kind === 'police' ? '#15171b' : SHIRT[n % 5], 0.85);
+  add(g, rbox(0.42, 0.34, 0.22, 0.1), shirt, -0.37, belt + 0.15, z - 0.02);
+  add(g, cached('head', () => new THREE.SphereGeometry(0.125, 16, 12).scale(0.92, 1.12, 1)), skin, -0.37, belt + 0.43, z + 0.02);
+  add(g, cached('hair', () => new THREE.SphereGeometry(0.133, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.94, 1.12, 1.02)), std(n % 3 ? '#1d1612' : '#4a3322', 0.9), -0.37, belt + 0.445, z + 0.005);
+  for (const s of [-1, 1]) add(g, rbox(0.09, 0.09, 0.5, 0.04), shirt, -0.37 + s * 0.19, belt + 0.14, z + 0.27).rotation.x = -0.12;
 }

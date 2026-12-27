@@ -382,7 +382,7 @@ function enterExit() {
     player.mesh.position.set(c.pos.x + Math.cos(c.h) * 2.5, 0, c.pos.z - Math.sin(c.h) * 2.5);
     collide(player.mesh.position, 0.5);
     player.h = c.h; c.v = 0; c.mesh.rotation.z = 0;
-    if (c.rider) c.rider.visible = false;
+    if (c.me) c.me.visible = false; else if (c.rider) c.rider.visible = false;
     player.mesh.visible = true; player.car = null;
     return;
   }
@@ -391,7 +391,7 @@ function enterExit() {
   const i = traffic.indexOf(c);
   if (i >= 0) { traffic.splice(i, 1); parked.push(c); addWanted(1); }  // tomar carro na rua chama a polícia
   player.car = player.last = c; player.mesh.visible = false;
-  if (c.rider) c.rider.visible = true;
+  if (c.me) { c.rider.visible = false; c.me.visible = true; } else if (c.rider) c.rider.visible = true;
 }
 
 function addWanted(n) {
@@ -565,7 +565,11 @@ function updateWeather(dt, pos) {
   sun.position.copy(SUN_DIR).multiplyScalar(150).add(sun.target.position);
   animateWorld(dt);
   for (const p of people) p.mesh.visible = p.mesh.position.distanceTo(pos) < 160;
-  for (const c of traffic) c.mesh.visible = c.pos.distanceTo(pos) < 260;
+  for (const c of traffic) {
+    const d = c.pos.distanceTo(pos);
+    c.mesh.visible = d < 260;
+    if (c.me) c.rider.visible = d < 60;               // motorista só de perto
+  }
   rain.visible = k > 0.7;
   if (!rain.visible) return;
   rain.position.set(pos.x, 0, pos.z);

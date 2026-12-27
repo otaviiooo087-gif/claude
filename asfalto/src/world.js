@@ -103,26 +103,99 @@ function grid(xs, zs) {
   return g;
 }
 
+// fachada com vãos de verdade: vidro, caixilho, peitoril, vigas, sacadas e aparelhos de ar
+function facade(x, z, len, depth, h, turn, s, style, wall) {
+  // u corre ao longo da fachada; out sai da parede
+  const put = (u, out, y, uw, hh, od, color, tex) => (turn
+    ? box(x + s * (depth / 2 + out), z + u, od, hh, uw, color, y, tex)
+    : box(x + u, z + s * (depth / 2 + out), uw, hh, od, color, y, tex));
+  const bays = Math.max(2, Math.floor((len - 0.8) / 3.1)), bw = (len - 0.6) / bays;
+  for (let y = 3.6; y < h - 1; y += 3.6) {
+    put(0, 0.06, y - 0.12, len + 0.1, 0.26, 0.16, '#cfcac0', 'concrete');
+    for (let i = 0; i < bays; i++) {
+      const u = -len / 2 + 0.3 + bw * (i + 0.5), gw = style === 1 ? bw - 0.14 : Math.min(1.9, bw - 0.9);
+      const balcony = style === 0 && !turn, base = balcony ? y + 0.15 : y + 1.0, gh = balcony ? 2.35 : 1.55;
+      put(u, 0.02, base, gw, gh, 0.05, pick(['#1c2b33', '#24343c', '#2d3f46', '#16222a']), 'glass');
+      if (rnd() < 0.4) put(u + (rnd() - 0.5) * gw * 0.4, 0.052, base + 0.05, gw * (0.25 + rnd() * 0.3), gh - 0.1, 0.01, pick(['#d9d2c3', '#b9c4c6', '#8e7f6c', '#e8e4da', '#7b3f38']));
+      put(u, 0.075, base + gh, gw + 0.14, 0.09, 0.09, '#e3e4e1', 'metal');
+      put(u, 0.075, base, 0.06, gh, 0.05, '#e3e4e1', 'metal');
+      for (const k of [-0.5, 0.5]) put(u + k * gw, 0.075, base, 0.08, gh, 0.07, '#e3e4e1', 'metal');
+      if (!balcony) put(u, 0.13, base - 0.09, gw + 0.24, 0.09, 0.24, '#bdb8ad', 'concrete');
+      else {
+        put(u, 0.55, y - 0.02, bw - 0.16, 0.15, 1.05, '#d9d5cb', 'concrete');
+        put(u, 1.05, y + 0.13, bw - 0.26, 0.82, 0.035, '#5c7880', 'glass');
+        put(u, 1.05, y + 1.0, bw - 0.16, 0.07, 0.08, '#33383d', 'metal');
+        if (rnd() < 0.25) put(u - gw * 0.25, 0.75, y + 0.13, 0.36, 0.5, 0.36, pick(['#3f6b34', '#a65a3a']));
+      }
+      if (style !== 1 && !balcony && rnd() < 0.2) put(u + gw * 0.2, 0.2, base - 0.55, 0.72, 0.42, 0.36, '#dfe1de', 'metal');
+    }
+    if (style === 2 && !turn) for (let i = 0; i <= bays; i++) put(-len / 2 + 0.3 + bw * i, 0.07, y, 0.3, 3.5, 0.14, wall, 'tile');
+  }
+}
+
+// térreo: cada vão é uma porta de aço, uma loja aberta, uma vitrine ou a entrada do prédio
+function groundFloor(x, face, w, s) {
+  const n = Math.max(2, Math.round((w - 1) / 2.9)), bw = (w - 1) / n;
+  const put = (u, out, y, uw, hh, od, color, tex) => box(x + u, face + s * out, uw, hh, od, color, y, tex);
+  const door = Math.floor(rnd() * n);
+  for (let i = 0; i < n; i++) {
+    const u = -w / 2 + 0.5 + bw * (i + 0.5), ow = bw - 0.32, kind = i === door ? 3 : Math.floor(rnd() * 3);
+    put(u - bw / 2 + 0.05, 0.08, 0.2, 0.26, 2.95, 0.2, '#b3ada2', 'concrete');
+    put(u, 0.1, 2.9, bw, 0.26, 0.22, '#9d978c', 'concrete');
+    if (kind === 0) {                                                   // porta de aço abaixada
+      const c = pick(['#8d949a', '#747c82', '#a7a39a', '#5d6b73']);
+      put(u, 0.02, 0.25, ow, 2.65, 0.04, c, 'metal');
+      for (let y = 0.42; y < 2.8; y += 0.17) put(u, 0.055, y, ow, 0.045, 0.035, c, 'metal');
+      put(u, 0.08, 0.45, 0.28, 0.07, 0.04, '#2c2f31', 'metal');
+    } else if (kind === 1) {                                            // loja aberta, iluminada, com mercadoria
+      put(u, 0.005, 0.25, ow, 2.65, 0.02, pick(['#d9c9a3', '#c9d3cf', '#e2d5c0']));
+      for (let y = 0.95; y < 2.3; y += 0.55) {
+        put(u, 0.11, y, ow - 0.15, 0.05, 0.2, '#7a5a3c');
+        for (let k = -ow / 2 + 0.22; k < ow / 2 - 0.2; k += 0.24)
+          if (rnd() < 0.85) put(u + k, 0.11, y + 0.05, 0.15, 0.16 + rnd() * 0.22, 0.12, pick(['#b5382f', '#2f6d9e', '#d9a62e', '#3c7d52', '#e7e2d6', '#7b4a8c']));
+      }
+      put(u, 0.2, 0.25, ow - 0.1, 0.6, 0.3, pick(['#6b4a33', '#3d5a6c', '#8a8f93']));
+      put(u, 0.14, 2.45, ow, 0.45, 0.12, '#8d949a', 'metal');                                          // porta recolhida
+    } else if (kind === 2) {                                            // vitrine com caixilho
+      put(u, 0.005, 0.25, ow, 2.65, 0.02, '#3b4a50');
+      for (let k = 0; k < 3; k++) put(u + (k - 1) * ow * 0.28, 0.02, 0.55, 0.3, 0.5 + rnd() * 0.9, 0.04, pick(['#c9c2b2', '#9b4a42', '#40648a', '#d3b25c']));
+      put(u, 0.07, 0.55, ow, 2.3, 0.015, '#7fa4b3', 'glass');
+      put(u, 0.08, 0.25, ow, 0.32, 0.1, '#5f6468', 'tile');
+      for (const k of [-0.5, 0, 0.5]) put(u + k * ow, 0.09, 0.55, 0.07, 2.35, 0.06, '#cfd2d4', 'metal');
+      put(u, 0.09, 2.3, ow, 0.07, 0.06, '#cfd2d4', 'metal');
+    } else {                                                            // portaria
+      put(u, 0.005, 0.25, ow, 2.65, 0.02, '#24282b');
+      put(u, 0.04, 0.25, Math.min(1.5, ow - 0.2), 2.35, 0.05, pick(['#5b3a29', '#24405c', '#4a4d50']), 'metal');
+      for (let k = -0.55; k <= 0.56; k += 0.22) put(u + k, 0.085, 0.35, 0.035, 2.15, 0.035, '#b79a5a', 'metal');
+      put(u, 0.35, 0.2, ow, 0.12, 0.6, '#aaa49a', 'concrete');
+      put(u + ow / 2 - 0.2, 0.09, 1.3, 0.16, 0.3, 0.05, '#cfd2d4', 'metal');        // interfone
+    }
+  }
+}
+
 function building(x, z, w, h, d, color, tex) {
   h = Math.round(h / 3.6) * 3.6;                        // andares inteiros
-  box(x, z, w, h, d, color, 0, tex);
+  const tower = tex === 'tower', style = Math.floor(rnd() * 3);
+  box(x, z, w, h, d, color, 0, tower ? tex : 'plain');
+  if (!tower) box(x, z, w + 0.04, 3.5, d + 0.04, pick(['#8a8076', '#6e665c', '#a39a8c', '#5f6468']), 0, 'tile');   // térreo revestido
   box(x, z, w + 0.5, 0.35, d + 0.5, '#cfcac0', h);        // beiral
   box(x, z, w + 0.2, 0.5, d + 0.2, '#6d6a66', 0.2);       // rodapé
+  box(x, z - d * 0.5 + 0.15, w, 0.9, 0.3, color, h + 0.3); box(x, z + d * 0.5 - 0.15, w, 0.9, 0.3, color, h + 0.3);   // platibanda
+  for (const s of [-1, 1]) box(x + s * (w / 2 - 0.15), z, 0.3, 0.9, d, color, h + 0.3);
   box(x - w * 0.18, z, w * 0.3, 1.8, d * 0.3, '#8a8f94', h + 0.35);
   add(new THREE.CylinderGeometry(1, 1, 1.8, 12), tex === 'home' ? '#3a6ea5' : '#9aa0a6', x + w * 0.22, h + 1.3, z - d * 0.15);
   for (const s of [-1, 1]) {
     const face = z + s * (d / 2 + 0.04);
-    box(x, face, w - 1.2, 2.7, 0.1, '#1c2a35', 0.25);                  // vitrine
-    for (let px = -w / 2 + 1.4; px < w / 2 - 1; px += 3.2) box(x + px, face + s * 0.07, 0.14, 2.7, 0.06, '#d9d6cf', 0.25);
-    box(x - w * 0.22, face + s * 0.1, 1.5, 2.4, 0.08, pick(['#5b3a29', '#24405c', '#3c3c3c']), 0.25);  // porta
-    if (tex !== 'home') { box(x, face + s * 0.9, w * 0.45, 0.18, 1.8, '#40464d', 3.1); continue; }
-    box(x + w * 0.1, z + s * (d / 2 + 0.6), w * 0.55, 0.16, 1.2, pick(['#b23a48', '#2a6f4f', '#e09f3e']), 2.95);
-    for (let y = 7.2; y < h - 1; y += 3.6)                             // varandas
-      for (const bx of [-w / 4, w / 4]) {
-        box(x + bx, z + s * (d / 2 + 0.45), 3.2, 0.14, 0.9, '#d8d3c8', y);
-        box(x + bx, z + s * (d / 2 + 0.87), 3.2, 0.08, 0.06, '#33383d', y + 1);
-        for (let k = -1.5; k <= 1.5; k += 0.5) box(x + bx + k, z + s * (d / 2 + 0.87), 0.05, 0.9, 0.05, '#33383d', y + 0.12);
-      }
+    groundFloor(x, face, w, s);
+    if (tex !== 'home') box(x, face + s * 0.9, w * 0.45, 0.18, 1.8, '#40464d', 3.1);
+    else box(x + w * 0.1, z + s * (d / 2 + 0.6), w * 0.55, 0.16, 1.2, pick(['#b23a48', '#2a6f4f', '#e09f3e']), 2.95);
+    if (tower) {                                                     // prumadas e lajes das torres
+      for (let y = 3.6; y < h; y += 3.6) box(x, face + s * 0.04, w + 0.12, 0.2, 0.12, '#aab2b8', y, 'metal');
+      for (let px = -w / 2; px <= w / 2 + 0.1; px += 3.2) box(x + px, face + s * 0.07, 0.12, h - 3.6, 0.14, '#8d979e', 3.6, 'metal');
+    } else {
+      facade(x, z, w, d, h, false, s, style, color);
+      facade(x, z, d, w, h, true, s, style, color);
+    }
   }
   if (tex === 'home' && w > 6) shopSigns(x, z, w, d, rnd);
   if (rnd() < 0.5) box(x + w * 0.1, z + d * 0.2, 0.12, 6, 0.12, '#444', h + 0.35);   // antena
@@ -194,7 +267,13 @@ function docks(x, z, w, d) {
   building(x - w / 4, z, w / 2 - 8, 7.2, d - 14, '#b9aa96', 'home');
   for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) {
     const px = x + 6 + k * 7, pz = z - d / 2 + 9 + i * 13, tall = 1 + Math.floor(rnd() * 3);
-    for (let y = 0; y < tall; y++) box(px, pz, 5.4, 2.6, 11, pick(['#c0392b', '#2874a6', '#1e8449', '#d68910']), y * 2.65 + 0.2);
+    for (let y = 0; y < tall; y++) {
+      const c = pick(['#8f3a2e', '#2d5f86', '#2f6e47', '#a86f20', '#6b6f73']), base = y * 2.65 + 0.2;
+      box(px, pz, 5.3, 2.6, 10.9, c, base, 'metal');
+      for (let v = -5; v <= 5; v += 0.55) for (const s of [-1, 1]) box(px + s * 2.68, pz + v, 0.07, 2.35, 0.2, c, base + 0.12, 'metal');
+      for (let v = -2.4; v <= 2.4; v += 0.55) for (const s of [-1, 1]) box(px + v, pz + s * 5.48, 0.2, 2.35, 0.07, c, base + 0.12, 'metal');
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(px + sx * 2.66, pz + sz * 5.45, 0.18, 2.62, 0.18, '#3a3d40', base, 'metal');
+    }
     solid(px, pz, 5.4, 11);
   }
 }
@@ -240,7 +319,7 @@ function buildRio() {
     if (x === PILOT.x && z === PILOT.z) return buildPilot({ box, add, solid, rnd, tree });
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 6, 6 + rnd() * (j === 2 ? 22 : 10), d / 2 - 6,
-        pick(['#f2c14e', '#e07a5f', '#81b29a', '#f4f1de', '#7fb7d9', '#d98cb3']), 'home');
+        pick(['#d9b877', '#c2806a', '#93a893', '#e6e0d0', '#8fabbd', '#c4a0ac', '#cfc6b4', '#b9a48c']), 'home');
   });
   // calçadão de ondas, areia e mar
   for (let x = -350; x < 200; x += 2.5) {
