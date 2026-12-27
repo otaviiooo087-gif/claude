@@ -30,12 +30,63 @@ function regroup(mesh) {
 const b64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
 const glb = (scene, animations) => new Promise((ok, no) => new GLTFExporter().parse(scene, (r) => ok(b64(r)), no, { binary: true, animations }));
 
+// troca a cabeça: usa a de outro avatar no mesmo esqueleto, presa pelos nomes dos ossos
+function swapHead(model, donor) {
+  const find = (root) => { let m; root.traverse((o) => o.isSkinnedMesh && (m ||= o)); return m; };
+  const body = find(model), head = find(donor);
+  model.updateWorldMatrix(true, true); donor.updateWorldMatrix(true, true);
+  const at = (mesh) => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[mesh.skeleton.bones.findIndex((b) => b.name === 'Bip01_Head')].clone().invert());
+  const move = body.bindMatrix.clone().invert().multiply(new THREE.Matrix4().makeTranslation(at(body).sub(at(head)))).multiply(head.bindMatrix);
+  const names = body.skeleton.bones.map((b) => b.name);
+  const isHead = (mat) => /head|opacity/i.test(mat.name);
+  const slice = (mesh, keep) => {
+    const g = mesh.geometry, mats = [].concat(mesh.material), index = [], groups = [], used = [];
+    for (const gr of g.groups) {
+      const mat = mats[gr.materialIndex];
+      if (!keep(mat)) continue;
+      groups.push([index.length, gr.count, used.push(mat) - 1]);
+      for (let i = gr.start; i < gr.start + gr.count; i++) index.push(g.index.getX(i));
+    }
+    const out = g.clone(); out.setIndex(index); out.clearGroups(); groups.forEach((gr) => out.addGroup(...gr));
+    return [out, used];
+  };
+  const [hg, hm] = slice(head, isHead);
+  const si = hg.attributes.skinIndex;
+  for (let i = 0; i < si.count; i++)
+    for (let k = 0; k < 4; k++) si.array[i * 4 + k] = Math.max(0, names.indexOf(head.skeleton.bones[si.array[i * 4 + k]].name));
+  hg.applyMatrix4(move);
+  // o pescoço do doador é mais curto que a gola: desce a borda para dentro da camisa
+  const used = new Set(hg.index.array), pos = hg.attributes.position, v = new THREE.Vector3();
+  const back = body.bindMatrix.clone().invert(), world = [...used].map((i) => [i, v.fromBufferAttribute(pos, i).applyMatrix4(body.bindMatrix).clone()]);
+  const tall = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y, low = Math.min(...world.map((w) => w[1].y)), band = tall * 0.04;
+  const axis = new THREE.Box3().setFromPoints(world.filter((w) => w[1].y - low < band).map((w) => w[1])).getCenter(new THREE.Vector3());
+  for (const [i, w] of world) {
+    const t = 1 - (w.y - low) / band;
+    if (t <= 0) continue;
+    w.y -= tall * 0.022 * t * t;
+    w.x = axis.x + (w.x - axis.x) * (1 + 0.6 * t * t);
+    w.z = axis.z + (w.z - axis.z) * (1 + 0.6 * t * t);
+    w.applyMatrix4(back);
+    pos.setXYZ(i, w.x, w.y, w.z);
+  }
+  const [bg, bm] = slice(body, (m) => !isHead(m));
+  body.geometry = bg; body.material = bm;
+  const extra = new THREE.SkinnedMesh(hg, hm);
+  body.parent.add(extra);
+  extra.position.copy(body.position); extra.quaternion.copy(body.quaternion); extra.scale.copy(body.scale);
+  extra.bind(body.skeleton, body.bindMatrix);
+}
+
 window.avatar = async (name) => {
   const model = await fbx(`http://x/av/${name}/model.fbx`);
+  const donor = await fbx(`http://x/av/${name}/head_model.fbx`).catch(() => null);
   const maps = { body: await tex(`http://x/av/${name}/body.jpg`), head: await tex(`http://x/av/${name}/head.jpg`) };
   try { maps.opacity = await tex(`http://x/av/${name}/opacity.png`); } catch { /* sem cabelo transparente */ }
+  for (const kind of ['body', 'head']) {
+    try { maps[kind + '_n'] = await tex(`http://x/av/${name}/${kind}_n.jpg`); maps[kind + '_n'].colorSpace = THREE.NoColorSpace; } catch { /* sem relevo */ }
+  }
   const drop = [];
-  model.traverse((o) => {
+  const prepare = (root) => root.traverse((o) => {
     if (o.isLight || o.isCamera) drop.push(o);
     if (!o.isMesh) return;
     const g = o.geometry;
@@ -47,13 +98,15 @@ window.avatar = async (name) => {
     o.geometry = mergeVertices(g);
     const list = [].concat(o.material).map((m) => {
       const kind = /opacity/i.test(m.name) ? 'opacity' : /head/i.test(m.name) ? 'head' : 'body';
-      return new THREE.MeshStandardMaterial({ name: kind, map: maps[kind] || maps.head, roughness: 0.8, metalness: 0,
+      return new THREE.MeshStandardMaterial({ name: kind, map: maps[kind] || maps.head, normalMap: maps[kind + '_n'] || null, roughness: kind === 'head' ? 0.55 : 0.8, metalness: 0,
         alphaTest: kind === 'opacity' ? 0.5 : 0, side: kind === 'opacity' ? THREE.DoubleSide : THREE.FrontSide });
     });
     const shared = {};
     o.material = Array.isArray(o.material) ? list.map((m) => (shared[m.name] ||= m)) : list[0];
     regroup(o);
   });
+  prepare(model);
+  if (donor) { prepare(donor); swapHead(model, donor); }
   drop.forEach((o) => o.removeFromParent());
   model.animations = [];
   return glb(model, []);

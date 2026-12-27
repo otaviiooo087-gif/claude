@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { accessorize } from './acessorios.js';
 import Nando from '../assets/avatars/Nando.glb';
 import M05 from '../assets/avatars/Male_Adult_05.glb';
 import M07 from '../assets/avatars/Male_Adult_07.glb';
 import M08 from '../assets/avatars/Male_Adult_08.glb';
 import M12 from '../assets/avatars/Male_Adult_12.glb';
+import Delivery from '../assets/avatars/Delivery_Male_01.glb';
 import F01 from '../assets/avatars/Female_Adult_01.glb';
 import F05 from '../assets/avatars/Female_Adult_05.glb';
 import F12 from '../assets/avatars/Female_Adult_12.glb';
@@ -18,7 +19,7 @@ import Police from '../assets/avatars/Police_Male_01.glb';
 import AnimM from '../assets/avatars/anim_m.glb';
 import AnimF from '../assets/avatars/anim_f.glb';
 
-const FILES = { Nando, M05, M07, M08, M12, F01, F05, F12, BeachF, BeachM, Police };
+const FILES = { Nando, M05, M07, M08, M12, Delivery, F01, F05, F12, BeachF, BeachM, Police };
 const FEMALE = new Set(['F01', 'F05', 'F12', 'BeachF']);
 const HEIGHT = 1.86;
 const models = {}, anims = {};
@@ -47,23 +48,14 @@ export async function loadSkins() {
 function pickLook({ female, beach }) {
   const n = seq++;
   if (beach) return female ? 'BeachF' : 'BeachM';
-  return female ? ['F01', 'F05', 'F12'][n % 3] : ['M05', 'M07', 'M08', 'M12'][n % 4];
+  return female ? ['F01', 'F05', 'F12'][n % 3] : ['M05', 'M07', 'M08', 'M12', 'Delivery'][n % 5];
 }
 export function register(group, opts) {
   group.userData.look ||= pickLook(opts);
   people.push(group);
 }
 
-const pack = new THREE.MeshStandardMaterial({ color: '#1f6f54', roughness: 0.85 });
-const strap = new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.9 });
-function backpack() {
-  const g = new THREE.Group();
-  const add = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 0.06), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
-  add(0.36, 0.44, 0.19, pack, 0, 1.27, -0.23);
-  add(0.28, 0.17, 0.07, strap, 0, 1.17, -0.34);
-  for (const s of [-0.13, 0.13]) add(0.05, 0.36, 0.035, strap, s, 1.37, 0.115);
-  return g;
-}
+const metal = new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.4, metalness: 0.7 });
 
 function dress(g) {
   const name = g.userData.look, model = SkeletonUtils.clone(models[name]);
@@ -73,7 +65,7 @@ function dress(g) {
   actions.idle.setEffectiveWeight(1); actions.idle.time = Math.random() * 3;
   const holder = new THREE.Group();
   holder.add(model);
-  if (name === 'Nando') holder.add(backpack());
+  if (name === 'Nando') accessorize(holder, model);
   const arm = model.getObjectByName('Bip01_R_UpperArm'), fore = model.getObjectByName('Bip01_R_Forearm'), hand = model.getObjectByName('Bip01_R_Hand');
   return { holder, mixer, actions, arm, fore, hand, parts: null, gun: null, last: g.position.clone(), speed: 0, current: 'idle' };
 }
@@ -127,7 +119,7 @@ export function updateSkins(dt, center, limit) {
     s.mixer.update(lying ? 0 : dt);
     // arma na mão e braço esticado ao atirar
     if (g.userData.gun && !s.gun && s.hand) {
-      s.gun = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.3), strap);
+      s.gun = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.3), metal);
       s.holder.add(s.gun);
     }
     g.userData.aiming = Math.max(0, (g.userData.aiming || 0) - dt);

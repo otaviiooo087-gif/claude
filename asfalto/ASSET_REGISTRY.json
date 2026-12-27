@@ -186,9 +186,11 @@
     0.4
    ],
    "escala": "1 unidade = 1 m",
-   "modelo": "assets/avatars/Nando.glb",
+   "modelo": "assets/avatars/Nando.glb + src/acessorios.js",
    "materiais": [],
-   "texturas": [],
+   "texturas": [
+    "tools/protagonista.py"
+   ],
    "animacoes": [
     "idle",
     "walk",
@@ -197,9 +199,9 @@
    "referencias": [
     "docs/referencias/personagens_protagonista.jpg"
    ],
-   "versao": 1,
+   "versao": 2,
    "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
-   "status": "reprovado: não corresponde à referência"
+   "status": "provisório: aguarda aprovação visual do usuário"
   },
   {
    "id": "personagem/police_male_01",
@@ -213,7 +215,9 @@
    "escala": "1 unidade = 1 m",
    "modelo": "assets/avatars/Police_Male_01.glb",
    "materiais": [],
-   "texturas": [],
+   "texturas": [
+    "tools/elenco.py"
+   ],
    "animacoes": [
     "idle",
     "walk",
@@ -222,7 +226,7 @@
    "referencias": [
     "docs/referencias/personagens_elenco.jpg"
    ],
-   "versao": 1,
+   "versao": 2,
    "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
    "status": "provisório"
   },
@@ -641,6 +645,31 @@
    "versao": 1,
    "licenca": "original do projeto",
    "status": "reprovado: formas simples"
+  },
+  {
+   "id": "personagem/delivery_male_01",
+   "categoria": "personagem",
+   "nome": "Delivery_Male_01",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Delivery_Male_01.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
   }
  ]
 }
