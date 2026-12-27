@@ -14,7 +14,7 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 | P | celular (contatos e encontros) |
 | Shift | correr |
 | Espaço | freio de mão |
-| M | música |
+| M | silenciar |
 | N (ou toque no minimapa) | mapa grande |
 
 Bares, padarias, farmácias, barracas e outras lojas de rua vendem itens com efeito (E na porta), e os orelhões chamam moto ou capangas.

@@ -177,11 +177,11 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (!sees) return;
     aimPose(m);
     if (f.cd > 0) return;
-    f.cd = f === boss ? 0.45 : 1.1 + Math.random() * 0.6;
+    f.cd = f === boss ? 0.45 : f.type === 'cop' ? 2 + Math.random() : 1.1 + Math.random() * 0.6;
     shotSound(0, 0.4); tracer(m.position, target.x, target.z);
-    if (Math.random() > 0.45) return;
+    if (Math.random() > (f.type === 'cop' ? 0.3 : 0.45)) return;
     if (mate) { mate.hp -= 9; if (mate.hp <= 0) { mate.dead = 8; mate.mesh.rotation.x = -Math.PI / 2; mate.mesh.position.y = 0.25; s.crew--; } }
-    else damage(f === boss ? 9 : 6);
+    else damage(f === boss ? 9 : f.type === 'cop' ? 4 : 6);
   }
 
   function crewAI(dt, c, i, pos) {
@@ -225,10 +225,10 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     for (const t of tracers) if (t.l.visible && (t.t -= dt) <= 0) t.l.visible = false;
 
     // policiais a pé a partir de duas estrelas
-    const wanted = api.wanted(), need = wanted >= 2 ? Math.min(8, wanted * 2 - 2) : 0;
+    const wanted = api.wanted(), need = wanted >= 3 ? Math.min(4, wanted - 1) : 0;
     const officers = foes.filter((f) => f.type === 'cop' && !f.dead);
     if (officers.length < need && (s.copTimer = (s.copTimer || 0) - dt) <= 0) {
-      s.copTimer = 2.5;
+      s.copTimer = 7;
       const a = Math.random() * Math.PI * 2;
       const c = actor(pos.x + Math.cos(a) * 34, pos.z + Math.sin(a) * 34, '#1d4e89', 'cop', 70);
       foes.push(c);

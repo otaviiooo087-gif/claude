@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildWorld, nodes, roads, solids, rnd, ROAD } from './world.js';
 import { Vehicle, makePerson, walk, collide } from './actors.js';
 import { makeSky, SUN_DIR } from './sky.js';
-import { initAudio, updateAudio, toggleMusic, beep, shotSound } from './audio.js';
+import { initAudio, updateAudio, toggleMute, beep, shotSound } from './audio.js';
 import { spots, bumps } from './street.js';
 import { SHOP_ITEMS } from './shops.js';
 import { ground } from './terrain.js';
@@ -237,7 +237,7 @@ function press(code) {
   if (code === 'KeyP') (openAt ? closeMenu() : romance.phone());
   if (/^Digit[1-9]$/.test(code)) $('menu').querySelectorAll('button')[code.slice(5) - 1]?.click();
   if (code === 'Escape') closeMenu();
-  if (code === 'KeyM') toggleMusic();
+  if (code === 'KeyM') toggleMute();
   if (code === 'KeyN') toggleBigMap();
 }
 let openAt = null;
@@ -328,7 +328,7 @@ for (const b of document.querySelectorAll('[data-k]')) {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[k] = true; press(k); });
   for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => (keys[k] = false));
 }
-$('play').onclick = () => { $('start').style.display = 'none'; $('play').blur(); started = true; initAudio(); toggleMusic(); };
+$('play').onclick = () => { $('start').style.display = 'none'; $('play').blur(); started = true; initAudio(); };
 
 const down = (...c) => (c.some((k) => keys[k]) ? 1 : 0);
 function nearest() {
@@ -419,16 +419,16 @@ function updatePeople(dt) {
     walk(m, (p.t * len) * 3);
     if (car && Math.abs(car.v) > 5 && car.pos.distanceTo(m.position) < 2) {
       if (Math.abs(car.v) > 18) crime.hurt(p, 100);
-      else { p.down = 5; m.rotation.x = -Math.PI / 2; m.position.y = 0.3; addWanted(1); }
+      else { p.down = 5; m.rotation.x = -Math.PI / 2; m.position.y = 0.3; if (Math.abs(car.v) > 11) addWanted(1); }
       car.v *= 0.6;
     }
   }
 }
 
 function updatePolice(dt, pos) {
-  const fleet = Math.min(4, wanted);
+  const fleet = Math.min(3, Math.ceil(wanted / 2));
   while (cops.length < fleet) {
-    const spawn = nodes.map((n) => [Math.abs(Math.hypot(n.x - pos.x, n.z - pos.z) - 80), n]).sort((a, b) => a[0] - b[0])[cops.length][1];
+    const spawn = nodes.map((n) => [Math.abs(Math.hypot(n.x - pos.x, n.z - pos.z) - 130), n]).sort((a, b) => a[0] - b[0])[cops.length][1];
     cops.push(new Vehicle(scene, 'police', spawn.x, spawn.z));
   }
   while (cops.length > fleet) scene.remove(cops.pop().mesh);
@@ -447,9 +447,9 @@ function updatePolice(dt, pos) {
   if (!wanted) return;
   const slow = !player.car || Math.abs(player.car.v) < 4;
   caught = close < 5 && slow ? caught + dt : 0;
-  calm = close > 75 ? calm + dt : 0;
-  if (calm > 7) { wanted--; calm = 0; if (!wanted) say('Você despistou a polícia'); }
-  if (caught > 2.5) arrest();
+  calm = close > 45 ? calm + dt : 0;
+  if (calm > 4) { wanted--; calm = 0; if (!wanted) say('Você despistou a polícia'); }
+  if (caught > 4) arrest();
 }
 
 function arrest() {
@@ -476,7 +476,7 @@ function updatePlayer(dt) {
       const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, d = Math.hypot(dx, dz), min = c.spec.r + o.spec.r;
       if (d >= min || d === 0) continue;
       c.pos.x += (dx / d) * (min - d); c.pos.z += (dz / d) * (min - d);
-      if (Math.abs(c.v) > 14 && !wanted) addWanted(1);
+      if (Math.abs(c.v) > 24 && !wanted) addWanted(1);
       c.v *= 0.5;
     }
     if (impact > 18) say('Batida!', 0.8);
@@ -622,7 +622,7 @@ function frame(now) {
   updateSkins(dt, pos, mobile || lowQuality ? 14 : 30);
   updateCamera(dt);
   updateWeather(dt, pos);
-  updateAudio(player.car?.v || 0, !!player.car, wanted > 0);
+  updateAudio(player.car?.v || 0, !!player.car, cops.some((c) => c.pos.distanceTo(pos) < 90), pos.x, pos.z);
   drawMap(mini, pos, pos, 0.6);
   if (document.body.classList.contains('bigmap')) drawMap(big, pos, { x: 440, z: 20 }, 0.56);
   renderer.render(scene, camera);
