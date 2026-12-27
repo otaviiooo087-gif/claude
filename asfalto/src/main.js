@@ -55,11 +55,13 @@ const parked = [
   new Vehicle(scene, 'moto', -37, -18, 0, '#3a86ff'),
   new Vehicle(scene, 'car', 30, 105, Math.PI / 2, '#eeeeee'),
   new Vehicle(scene, 'moto', 862, 32, Math.PI / 2, '#ffbe0b'),
+  new Vehicle(scene, 'taxi', 945, 45, Math.PI / 2),
+  new Vehicle(scene, 'car', -230, 105, 0, '#3a0ca3'),
 ];
 
 const traffic = [];
 const colors = ['#457b9d', '#6a994e', '#9d4edd', '#343a40', '#e5e5e5', '#bc4749'];
-for (let i = 0; i < 26; i++) {
+for (let i = 0; i < 38; i++) {
   const sp = i % 2 === 0;
   const pool = nodes.filter((n) => (n.x > 500) === sp);
   const from = pool[Math.floor(rnd() * pool.length)], to = from.next[Math.floor(rnd() * from.next.length)];
@@ -72,7 +74,7 @@ for (let i = 0; i < 26; i++) {
 }
 
 const people = [];
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 90; i++) {
   const sp = i % 2 === 0;
   const pool = nodes.filter((n) => (n.x > 500) === sp);
   const a = pool[Math.floor(rnd() * pool.length)], b = a.next.find((n) => Math.abs(n.x - a.x) < 200);
@@ -95,9 +97,16 @@ const MISSIONS = [
   { text: 'Vá até a praça dos arcos e pegue a moto azul', x: -37, z: -18, pay: 100, done: () => player.car === parked[1] },
   { text: 'Corra até a entrada da rodovia antes do tempo acabar', x: 190, z: -40, pay: 500, time: 40 },
   { text: 'Pegue a estrada até São Paulo e entregue no museu suspenso', x: 862, z: 0, pay: 900 },
-  { text: 'O cliente chamou a polícia! Despiste as viaturas', pay: 1500, wanted: 2, done: () => wanted === 0 },
+  { text: 'O cliente chamou a polícia! Despiste as viaturas', pay: 1500, wanted: 2, done: () => wanted === 0, end: 'Fim do capítulo 1!' },
+  { text: 'Capítulo 2: leve o envelope ao bairro oriental', x: 1125, z: -80, pay: 600 },
+  { text: 'Pegue o táxi amarelo ao lado do parque', x: 945, z: 45, pay: 0, done: () => player.car?.kind === 'taxi' },
+  { text: 'De táxi, leve o passageiro ao estádio paulistano', x: 937, z: 120, pay: 800, veh: 'taxi' },
+  { text: 'Corrida de motoboy: passe por todos os pontos', route: [[825, 120], [825, -120], [1050, -120], [1200, 40], [1125, 200]], pay: 1500, time: 90 },
+  { text: 'Volte ao Rio e busque a mala no porto', x: -300, z: 75, pay: 1200 },
+  { text: 'Leve a mala até o estádio carioca', x: -225, z: 0, pay: 1000 },
+  { text: 'Era uma armadilha! Despiste a polícia', pay: 3000, wanted: 3, done: () => wanted === 0, end: 'Fim do capítulo 2!' },
 ];
-let mission = 0, timer = 0, money = 0, wanted = 0, calm = 0, caught = 0, msgTime = 0;
+let mission = 0, step = 0, timer = 0, money = 0, wanted = 0, calm = 0, caught = 0, msgTime = 0;
 
 const marker = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 30, 20, 1, true),
   new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
@@ -107,25 +116,72 @@ function say(text, secs = 2.5) { $('msg').textContent = text; msgTime = secs; }
 function startMission(i) {
   mission = i;
   const m = MISSIONS[i];
-  marker.visible = !!m && m.x !== undefined;
-  if (!m) { $('mission').textContent = 'Modo livre: explore o Rio e São Paulo.'; return; }
-  if (marker.visible) marker.position.set(m.x, 15, m.z);
+  step = 0;
+  marker.visible = !!m && (m.x !== undefined || !!m.route);
+  if (!m) { $('mission').textContent = 'Modo livre: explore e ache os cartões-postais.'; return; }
+  if (marker.visible) placeMarker(m);
   timer = m.time || 0;
   if (m.wanted) wanted = m.wanted;
 }
+const target = (m) => (m.route ? m.route[step] : [m.x, m.z]);
+function placeMarker(m) { const [x, z] = target(m); marker.position.set(x, 15, z); }
+
 function updateMission(dt, pos) {
   const m = MISSIONS[mission];
   if (!m) return;
   if (timer) {
     timer -= dt;
-    if (timer <= 0) { say('Tempo esgotado! Tente de novo'); timer = m.time; }
+    if (timer <= 0) { say('Tempo esgotado! Tente de novo'); timer = m.time; step = 0; if (m.route) placeMarker(m); }
   }
-  $('mission').textContent = m.text + (m.time ? ` — ${Math.ceil(timer)}s` : '');
-  const reached = m.done ? m.done() : Math.hypot(pos.x - m.x, pos.z - m.z) < 5;
-  if (!reached) return;
+  let text = m.text + (m.time ? ` — ${Math.ceil(timer)}s` : '') + (m.route ? ` (${step}/${m.route.length})` : '');
+  let near = false;
+  if (marker.visible) {
+    const [x, z] = target(m), dist = Math.hypot(pos.x - x, pos.z - z);
+    text += ` · ${Math.round(dist)} m`;
+    near = dist < (m.route ? 8 : 5) && (!m.veh || player.car?.kind === m.veh);
+  }
+  $('mission').textContent = text;
+  if (!(m.done ? m.done() : near)) return;
+  if (m.route && ++step < m.route.length) { beep(880); placeMarker(m); return; }
   money += m.pay; beep(660); setTimeout(() => beep(990), 120);
-  say(mission === MISSIONS.length - 1 ? 'Fim do capítulo 1!' : 'Missão cumprida!' + (m.pay ? ` +R$ ${m.pay}` : ''), 3);
+  say(m.end || 'Missão cumprida!' + (m.pay ? ` +R$ ${m.pay}` : ''), 3);
   startMission(mission + 1);
+  save();
+}
+
+// ---------- cartões-postais escondidos ----------
+const CARDS = [
+  [-262, 0], [-262, 80], [-340, 135], [-200, -100], [-37, 0], [37, -80], [100, 150], [190, -135],
+  [450, -40], [787, -80], [862, 80], [937, 160], [1012, 0], [1087, -40], [1200, 200],
+];
+const found = new Set();
+const cardGeo = new THREE.BoxGeometry(1.4, 1, 0.12);
+const cardMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#8a5a00', metalness: 0.6, roughness: 0.3 });
+const cards = CARDS.map(([x, z]) => {
+  const m = new THREE.Mesh(cardGeo, cardMat);
+  m.position.set(x, 1.4, z); scene.add(m);
+  return m;
+});
+function updateCards(dt, pos) {
+  cards.forEach((c, i) => {
+    c.visible = !found.has(i);
+    if (!c.visible) return;
+    c.rotation.y += dt * 2;
+    if (Math.hypot(pos.x - c.position.x, pos.z - c.position.z) > 3) return;
+    found.add(i); money += 100; beep(1200);
+    say(found.size === CARDS.length ? 'Coleção completa! +R$ 5000' : `Cartão-postal ${found.size}/${CARDS.length} +R$ 100`, 2);
+    if (found.size === CARDS.length) money += 5000;
+    save();
+  });
+}
+
+// ---------- progresso ----------
+const SAVE = 'asfalto-save';
+function load() {
+  try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; }
+}
+function save() {
+  try { localStorage.setItem(SAVE, JSON.stringify({ mission, money, cards: [...found] })); } catch { /* sem armazenamento */ }
 }
 
 // ---------- controles ----------
@@ -134,7 +190,10 @@ let started = false;
 function press(code) {
   if (code === 'KeyE') enterExit();
   if (code === 'KeyM') toggleMusic();
+  if (code === 'KeyN') toggleBigMap();
 }
+const toggleBigMap = () => document.body.classList.toggle('bigmap');
+$('map').onclick = $('bigmap').onclick = () => started && toggleBigMap();
 addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (!e.repeat && started) press(e.code);
@@ -338,18 +397,24 @@ function updateWeather(dt, pos) {
   a.needsUpdate = true;
 }
 
-const map = $('map').getContext('2d');
-function drawMap(pos) {
-  const s = 0.6, W = 190, H = 130;
-  const px = (x) => W / 2 + (x - pos.x) * s, pz = (z) => H / 2 + (z - pos.z) * s;
+const mini = $('map').getContext('2d'), big = $('bigmap').getContext('2d');
+function drawMap(map, pos, center, s) {
+  const { width: W, height: H } = map.canvas;
+  const px = (x) => W / 2 + (x - center.x) * s, pz = (z) => H / 2 + (z - center.z) * s;
   map.clearRect(0, 0, W, H);
-  map.fillStyle = '#1d86b5'; map.fillRect(px(-200), pz(165), 400 * s, 200);
+  map.fillStyle = '#1d86b5'; map.fillRect(px(-350), pz(165), 550 * s, 150 * s);
   map.fillStyle = '#8a8f98';
   for (const r of roads) map.fillRect(px(r.x), pz(r.z), r.w * s, r.d * s);
   const dot = (x, z, c, r = 3) => {
     map.fillStyle = c; map.beginPath();
     map.arc(Math.max(r, Math.min(W - r, px(x))), Math.max(r, Math.min(H - r, pz(z))), r, 0, 7); map.fill();
   };
+  if (map === big) {
+    map.fillStyle = '#fff'; map.font = '700 16px system-ui'; map.textAlign = 'center';
+    for (const [name, x, z] of [['RIO', -75, -150], ['RODOVIA', 450, -70], ['SÃO PAULO', 975, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 862, 0], ['oriental', 1125, -80], ['estádio', 937, 160]])
+      map.fillText(name, px(x), pz(z));
+    cards.forEach((c, i) => !found.has(i) && dot(c.position.x, c.position.z, '#ff9f1c', 4));
+  }
   for (const c of cops) dot(c.pos.x, c.pos.z, '#ff3b3b');
   if (marker.visible) dot(marker.position.x, marker.position.z, '#ffd23f', 5);
   dot(pos.x, pos.z, '#fff', 4);
@@ -380,23 +445,39 @@ function frame(now) {
     updatePeople(dt);
     updatePolice(dt, pos);
     updateMission(dt, pos);
+    updateCards(dt, pos);
     if (msgTime > 0 && (msgTime -= dt) <= 0) $('msg').textContent = '';
-    $('money').textContent = `R$ ${money}`;
+    $('money').textContent = `R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
     $('stars').textContent = '★'.repeat(wanted);
     $('speed').textContent = player.car ? `${Math.round(Math.abs(player.car.v) * 3.6)} km/h` : '';
-    $('place').textContent = pos.x < 250 ? 'Rio de Janeiro' : pos.x > 700 ? 'São Paulo' : 'Rodovia';
+    $('place').textContent = pos.x < 250 ? (pos.x < -225 ? 'Porto' : 'Rio de Janeiro') : pos.x > 700 ? 'São Paulo' : 'Rodovia';
     $('hint').textContent = !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
   updateCamera(dt);
   updateWeather(dt, pos);
   updateAudio(player.car?.v || 0, !!player.car, wanted > 0);
-  drawMap(pos);
+  drawMap(mini, pos, pos, 0.6);
+  if (document.body.classList.contains('bigmap')) drawMap(big, pos, { x: 440, z: 20 }, 0.56);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-// mantém o progresso se a página publicada for atualizada
-window.claude?.hot?.snapshot(() => ({ mission, money }));
-const boot = (d) => { money = d?.money || 0; startMission(d?.mission || 0); };
+// mantém o progresso entre visitas e atualizações da página
+window.claude?.hot?.snapshot(() => ({ mission, money, cards: [...found] }));
+function boot(data) {
+  const d = data?.mission !== undefined ? data : load();
+  money = d?.money || 0;
+  found.clear(); (d?.cards || []).forEach((i) => found.add(i));
+  startMission(d?.mission || 0);
+  if (!d?.mission && !found.size) return;
+  $('play').textContent = 'CONTINUAR';
+  $('new').style.display = 'inline-block';
+  if (mission >= 5 && mission <= 10) player.mesh.position.set(855, 0, 34);
+}
+$('new').onclick = () => {
+  money = 0; found.clear(); startMission(0); save();
+  player.mesh.position.set(-45, 0, 46);
+  $('play').click();
+};
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);

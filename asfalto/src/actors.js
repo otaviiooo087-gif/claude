@@ -156,7 +156,7 @@ export function collide(p, r) {
     }
     hit = true;
   }
-  p.x = Math.max(-200, Math.min(p.x, 1070));
-  p.z = Math.max(-175, Math.min(p.z, 160));
+  p.x = Math.max(-345, Math.min(p.x, 1220));
+  p.z = Math.max(-175, Math.min(p.z, p.x < 500 ? 160 : 218));
   return hit;
 }

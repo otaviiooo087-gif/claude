@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeMaterials, waterNormals } from './textures.js';
 
 export const ROAD = 14;
-export const RIO_X = [-150, -75, 0, 75, 150], RIO_Z = [-120, -40, 40, 110];
-export const SP_X = [750, 825, 900, 975, 1050], SP_Z = [-120, -40, 40, 120];
+export const RIO_X = [-300, -225, -150, -75, 0, 75, 150], RIO_Z = [-120, -40, 40, 110];
+export const SP_X = [750, 825, 900, 975, 1050, 1125, 1200], SP_Z = [-120, -40, 40, 120, 200];
 export const solids = [];   // caixas com colisão
 export const roads = [];    // retângulos de asfalto (para o minimapa)
 export const nodes = [];    // cruzamentos: {x, z, next:[nós]}
@@ -93,6 +93,36 @@ function lamp(x, z) {
   solid(x, z, 0.3, 0.3);
 }
 
+function stadium(x, z, rx, rz, color) {
+  box(x, z, rx * 1.3, 0.1, rz * 1.2, '#4c9a52', 0.2, 'grass');
+  box(x, z, 0.4, 0.05, rz * 1.2, '#fff', 0.3);
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
+    if (i % 8 === 0) continue;                             // portões
+    const px = x + Math.cos(a) * rx, pz = z + Math.sin(a) * rz;
+    for (const [r, h] of [[0.86, 3], [0.93, 6], [1, 10]])
+      box(x + Math.cos(a) * rx * r, z + Math.sin(a) * rz * r, 4.6, h, 4.6, r === 1 ? color : '#c9c6bf');
+    solid(px, pz, 4.6, 4.6);
+    if (i % 8 === 4) { box(px, pz, 0.6, 14, 0.6, '#555', 10); box(px, pz, 4, 2, 1, '#fff7d0', 24); }
+  }
+}
+
+function docks(x, z, w, d) {
+  building(x - w / 4, z, w / 2 - 8, 7.2, d - 14, '#b9aa96', 'home');
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) {
+    const px = x + 6 + k * 7, pz = z - d / 2 + 9 + i * 13, tall = 1 + Math.floor(rnd() * 3);
+    for (let y = 0; y < tall; y++) box(px, pz, 5.4, 2.6, 11, pick(['#c0392b', '#2874a6', '#1e8449', '#d68910']), y * 2.65 + 0.2);
+    solid(px, pz, 5.4, 11);
+  }
+}
+
+// portal vermelho atravessando a rua
+function gate(x, z) {
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.45, 0.55, 8, 10), '#c0392b', x + s * 8, 4, z); solid(x + s * 8, z, 1, 1); }
+  box(x, z, 19, 0.6, 1, '#c0392b', 6.6);
+  box(x, z, 22, 0.8, 1.4, '#22262b', 8);
+}
+
 // Percorre os quarteirões entre as ruas e entrega o centro e o tamanho útil.
 function blocks(xs, zs, fn) {
   for (let i = 0; i < xs.length - 1; i++)
@@ -108,7 +138,9 @@ function blocks(xs, zs, fn) {
 function buildRio() {
   grid(RIO_X, RIO_Z);
   blocks(RIO_X, RIO_Z, (i, j, x, z, w, d) => {
-    if (i === 1 && j === 1) {          // praça dos arcos
+    if (i === 0 && j === 1) return stadium(x, z, 27, 29, '#e8e2d0');
+    if (i <= 1 && j !== 1) return docks(x, z, w, d);
+    if (i === 3 && j === 1) {          // praça dos arcos
       for (let k = -4; k <= 4; k++) { box(x + k * 6, z, 1.8, 9, 3, '#f5f1e6'); solid(x + k * 6, z, 1.8, 3); }
       box(x, z, 52, 2.4, 3.4, '#f5f1e6', 9);
       for (let k = -4; k < 4; k++)
@@ -116,7 +148,7 @@ function buildRio() {
       for (let k = -2; k <= 2; k++) tree(x + k * 12, z + d / 2 - 4, true);
       return;
     }
-    if (i === 2 && j === 0) {          // campinho
+    if (i === 4 && j === 0) {          // campinho
       box(x, z, w - 8, 0.1, d - 8, '#4c9a52', 0.2, 'grass');
       box(x, z, 0.4, 0.05, d - 8, '#fff', 0.3);
       for (const s of [-1, 1]) box(x + s * (w / 2 - 6), z, 0.4, 3, 9, '#fff', 0.2);
@@ -127,20 +159,20 @@ function buildRio() {
         pick(['#f2c14e', '#e07a5f', '#81b29a', '#f4f1de', '#7fb7d9', '#d98cb3']), 'home');
   });
   // calçadão de ondas, areia e mar
-  for (let x = -200; x < 200; x += 2.5) {
+  for (let x = -350; x < 200; x += 2.5) {
     const o = Math.sin(x / 6) * 2;
     box(x, 121, 2.5, 0.22, 8, '#f3efe4', 0, 'walk');
     box(x, 121 + o, 2.5, 0.24, 2.2, '#2b2b2b');
   }
-  box(0, 145, 420, 0.15, 40, '#ecd59f', 0, 'sand');
-  for (let x = -170; x <= 170; x += 22) tree(x, 128, true);
-  for (let i = 0; i < 40; i++) {
-    const x = -180 + rnd() * 360, z = 134 + rnd() * 24, c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d']);
+  box(-75, 145, 570, 0.15, 40, '#ecd59f', 0, 'sand');
+  for (let x = -324; x <= 170; x += 22) tree(x, 128, true);
+  for (let i = 0; i < 65; i++) {
+    const x = -330 + rnd() * 510, z = 134 + rnd() * 24, c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d']);
     box(x, z, 0.15, 2.2, 0.15, '#eee');
     add(new THREE.ConeGeometry(1.8, 0.8, 8), c, x, 2.5, z);
   }
   // morros com casinhas e o rochedo na baía
-  for (const [x, z, r, h] of [[-160, -240, 80, 75], [-30, -265, 100, 105], [110, -235, 75, 62], [-280, -40, 70, 80]]) {
+  for (const [x, z, r, h] of [[-160, -240, 80, 75], [-30, -265, 100, 105], [110, -235, 75, 62], [-420, -40, 80, 85], [-330, -250, 90, 90]]) {
     add(new THREE.ConeGeometry(r, h, 9), '#3c7a47', x, h / 2, z, 'grass');
     for (let k = 0; k < 70; k++) {
       const a = rnd() * Math.PI * 2, t = rnd() * 0.45, rr = r * (1 - t);
@@ -149,7 +181,6 @@ function buildRio() {
     }
   }
   add(new THREE.SphereGeometry(34, 32, 24).scale(1, 1.9, 1), '#9a8c7c', 235, 0, 240);
-  for (let z = -150; z <= 115; z += 30) solid(-207, z, 6, 30);
 }
 
 function buildHighway() {
@@ -178,6 +209,18 @@ function buildSP() {
       }
       return;
     }
+    if (i === 2 && j === 3) return stadium(x, z, 26, 30, '#8d2f39');
+    if (i >= 4 && j <= 1) {            // bairro oriental
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        building(x + sx * w / 4, z + sz * d / 4, w / 2 - 6, 7.2 + rnd() * 8, d / 2 - 6, pick(['#f4f1de', '#e8c9a0', '#d9d9d9']), 'home');
+        box(x + sx * w / 4, z + sz * (d / 2 - 1.5), w / 2 - 8, 0.5, 2, '#a52a2a', 3.4);
+      }
+      for (let k = -2; k <= 2; k++) {   // lanternas
+        lamp(x + k * 11, z - d / 2 + 1.5);
+        add(new THREE.SphereGeometry(0.55, 10, 8), '#e63946', x + k * 11, 5.2, z - d / 2 + 1.5);
+      }
+      return;
+    }
     if (i === 2 && j === 2) {          // parque
       box(x, z, w - 4, 0.1, d - 4, '#4c8a4e', 0.2, 'grass');
       for (let k = 0; k < 14; k++) tree(x + (rnd() - 0.5) * (w - 8), z + (rnd() - 0.5) * (d - 8), false);
@@ -187,8 +230,9 @@ function buildSP() {
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 5, 18 + rnd() * (j === 1 ? 60 : 34), d / 2 - 5,
         pick(['#c3cbd9', '#e4e8ec', '#9aa3ab', '#d6b59a', '#ffffff']), 'tower');
   });
-  for (let x = 720; x <= 1080; x += 40) { box(x, -148, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower'); box(x, 150, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower'); }
-  solid(900, -148, 380, 14); solid(900, 150, 380, 14); solid(1078, 0, 6, 300);
+  for (let x = 720; x <= 1220; x += 40) for (const z of [-148, 228]) box(x, z, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower');
+  solid(975, -148, 540, 14); solid(975, 228, 540, 14); solid(1228, 40, 6, 390);
+  gate(1125, -110); gate(1125, -10);
 }
 
 export function buildWorld(scene) {

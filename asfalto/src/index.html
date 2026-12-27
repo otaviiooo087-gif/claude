@@ -13,6 +13,9 @@
   #stats{top:10px;right:10px;text-align:right;font-size:18px;font-weight:700}
   #stars{color:#ffd23f;font-size:24px}
   #map{position:fixed;left:10px;bottom:10px;border-radius:10px;background:#000a}
+  #bigmap{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:96vw;max-width:900px;background:#10161ddd;border-radius:14px;z-index:3}
+  .bigmap #bigmap{display:block}
+  #new{display:none;background:#fff9;font-size:16px;padding:8px 24px}
   #msg{top:36%;width:100%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800}
   #hint{bottom:14px;width:100%;text-align:center;font-size:15px}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#10243fee,#f2753bdd);text-align:center;padding:20px;z-index:5}
@@ -29,6 +32,7 @@
 <div id="mission" class="hud"></div>
 <div id="stats" class="hud"><div id="money"></div><div id="stars"></div><div id="speed"></div><div id="place"></div></div>
 <canvas id="map" width="190" height="130"></canvas>
+<canvas id="bigmap" width="900" height="300"></canvas>
 <div id="msg" class="hud"></div>
 <div id="hint" class="hud"></div>
 <div id="touch">
@@ -42,8 +46,9 @@
 <div id="start">
   <h1>ASFALTO<br><small>Rio–Sampa</small></h1>
   <p>Nando tem uma moto velha, muita conta atrasada<br>e um pacote que precisa chegar em São Paulo.</p>
-  <p>WASD / setas: mover · E: veículo · Shift: correr · Espaço: freio · M: música</p>
+  <p>WASD / setas: mover · E: veículo · Shift: correr · Espaço: freio · M: música · N ou toque no mapa: mapa grande</p>
   <button id="play">JOGAR</button>
+  <button id="new">Novo jogo</button>
 </div>
 <script>/*GAME*/</script>
 </body>

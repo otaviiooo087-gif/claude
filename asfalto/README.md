@@ -12,6 +12,9 @@ Para jogar, abra `asfalto.html` no navegador (computador ou celular).
 | Shift | correr |
 | Espaço | freio de mão |
 | M | música |
+| N (ou toque no minimapa) | mapa grande |
+
+O jogo tem 2 capítulos de missões, 15 cartões-postais escondidos e salva o progresso no navegador.
 
 No celular aparecem botões na tela.
 
