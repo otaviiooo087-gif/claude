@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { buildWorld, nodes, roads, solids, rnd, ROAD } from './world.js';
 import { Vehicle, makePerson, walk, collide } from './actors.js';
+import { makeSky, SUN_DIR } from './sky.js';
 import { initAudio, updateAudio, toggleMusic, beep } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 document.body.prepend(renderer.domElement);
+const mobile = matchMedia('(pointer: coarse)').matches;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 900);
 const resize = () => {
@@ -15,13 +21,24 @@ const resize = () => {
 };
 addEventListener('resize', resize); resize();
 
-const SKY_RIO = new THREE.Color('#8fd3f4'), SKY_SP = new THREE.Color('#8b98a5');
-scene.background = SKY_RIO.clone();
-scene.fog = new THREE.Fog(scene.background.getHex(), 120, 620);
-scene.add(new THREE.HemisphereLight('#ffffff', '#5a6650', 2.1));
-const sun = new THREE.DirectionalLight('#fff1d0', 1.4);
-sun.position.set(60, 100, 40); scene.add(sun);
-buildWorld(scene);
+const HAZE_RIO = new THREE.Color('#b9d3ea'), HAZE_SP = new THREE.Color('#8b939d');
+scene.fog = new THREE.Fog(HAZE_RIO.getHex(), 110, 640);
+const sky = makeSky();
+scene.add(sky.mesh);
+// reflexos: uma foto do próprio céu
+const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene();
+skyScene.add(makeSky().mesh);
+scene.environment = pmrem.fromScene(skyScene, 0.02, 1, 800).texture;
+scene.environmentIntensity = 0.55;
+const hemi = new THREE.HemisphereLight('#cfe4ff', '#6b6250', 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#ffe8c2', 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
+const animateWorld = buildWorld(scene);
 
 // garoa paulistana
 const drops = new Float32Array(1500 * 3);
@@ -125,7 +142,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => (keys[e.code] = false));
 addEventListener('blur', () => Object.keys(keys).forEach((k) => (keys[k] = false)));
-if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+if (mobile) document.body.classList.add('touch');
 for (const b of document.querySelectorAll('[data-k]')) {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[k] = true; press(k); });
@@ -302,8 +319,17 @@ function updateCamera(dt) {
 
 function updateWeather(dt, pos) {
   const k = THREE.MathUtils.clamp((pos.x - 300) / 350, 0, 1);
-  scene.background.lerpColors(SKY_RIO, SKY_SP, k);
-  scene.fog.color.copy(scene.background);
+  scene.fog.color.lerpColors(HAZE_RIO, HAZE_SP, k);
+  sky.uniforms.overcast.value = k;
+  sky.mesh.position.copy(camera.position);
+  sun.intensity = 2.6 - 1.8 * k;
+  scene.environmentIntensity = 0.55 - 0.15 * k;
+  // a sombra acompanha o jogador
+  sun.target.position.set(pos.x, 0, pos.z);
+  sun.position.copy(SUN_DIR).multiplyScalar(150).add(sun.target.position);
+  animateWorld(dt);
+  for (const p of people) p.mesh.visible = p.mesh.position.distanceTo(pos) < 160;
+  for (const c of traffic) c.mesh.visible = c.pos.distanceTo(pos) < 260;
   rain.visible = k > 0.7;
   if (!rain.visible) return;
   rain.position.set(pos.x, 0, pos.z);
@@ -329,9 +355,24 @@ function drawMap(pos) {
   dot(pos.x, pos.z, '#fff', 4);
 }
 
+// se o aparelho não der conta, desliga as sombras e reduz a resolução
+let slowTime = 0, slowFrames = 0, lowQuality = false;
+function autoQuality(elapsed) {
+  if (lowQuality || !started) return;
+  slowTime += elapsed; slowFrames++;
+  if (slowTime < 4) return;
+  if (slowTime / slowFrames > 0.04) {
+    lowQuality = true;
+    sun.castShadow = false;
+    renderer.setPixelRatio(1); resize();
+  }
+  slowTime = slowFrames = 0;
+}
+
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const elapsed = (now - last) / 1000, dt = Math.min(0.05, elapsed); last = now;
+  autoQuality(elapsed);
   const pos = player.mesh.position;
   if (started) {
     updatePlayer(dt);
@@ -360,4 +401,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

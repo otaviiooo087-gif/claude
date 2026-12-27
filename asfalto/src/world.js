@@ -1,6 +1,7 @@
 // Cenário: Rio (x ≈ 0), rodovia e São Paulo (x ≈ 900). Unidades em metros, +z é o sul.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeMaterials, waterNormals } from './textures.js';
 
 export const ROAD = 14;
 export const RIO_X = [-150, -75, 0, 75, 150], RIO_Z = [-120, -40, 40, 110];
@@ -13,23 +14,29 @@ let seed = 7;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 
-const parts = [];
-function add(geo, color, x, y, z) {
+const parts = {};
+function add(geo, color, x, y, z, tex = 'plain') {
   const g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
   g.translate(x, y, z);
-  const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  parts.push(g);
+  const c = new THREE.Color(color), pos = g.attributes.position, nor = g.attributes.normal;
+  const col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    col.set([c.r, c.g, c.b], i * 3);
+    // projeta a textura pelo lado dominante da face, em metros
+    const top = Math.abs(nor.getY(i)) > 0.6, side = Math.abs(nor.getX(i)) > Math.abs(nor.getZ(i));
+    uv.set([top || !side ? pos.getX(i) : pos.getZ(i), top ? pos.getZ(i) : pos.getY(i)], i * 2);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  (parts[tex] ||= []).push(g);
 }
-const box = (x, z, w, h, d, color, y = 0) => add(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z);
+const box = (x, z, w, h, d, color, y = 0, tex) => add(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, tex);
 function solid(x, z, w, d) { solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
 
 function road(x0, z0, x1, z1) {
   const w = Math.abs(x1 - x0) + ROAD, d = Math.abs(z1 - z0) + ROAD;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, horiz = z0 === z1;
-  box(cx, cz, w, horiz ? 0.12 : 0.1, d, '#33363b');
+  box(cx, cz, w, horiz ? 0.12 : 0.1, d, '#4a4d52', 0, 'asphalt');
   roads.push({ x: cx - w / 2, z: cz - d / 2, w, d });
   const len = horiz ? w : d;
   for (let s = -len / 2 + 6; s < len / 2 - 4; s += 9)
@@ -48,23 +55,42 @@ function grid(xs, zs) {
   return g;
 }
 
-function building(x, z, w, h, d, color, windows) {
-  box(x, z, w, h, d, color);
-  for (let y = 3; y < h - 2; y += 3.6) box(x, z, w + 0.15, 1.3, d + 0.15, windows, y);
-  box(x, z, w * 0.4, 1.6, d * 0.4, '#777', h);
+function building(x, z, w, h, d, color, tex) {
+  h = Math.round(h / 3.6) * 3.6;                        // andares inteiros
+  box(x, z, w, h, d, color, 0, tex);
+  box(x, z, w + 0.5, 0.35, d + 0.5, '#cfcac0', h);        // beiral
+  box(x, z, w + 0.2, 0.5, d + 0.2, '#6d6a66', 0.2);       // rodapé
+  box(x - w * 0.18, z, w * 0.3, 1.8, d * 0.3, '#8a8f94', h + 0.35);
+  add(new THREE.CylinderGeometry(1, 1, 1.8, 12), tex === 'home' ? '#3a6ea5' : '#9aa0a6', x + w * 0.22, h + 1.3, z - d * 0.15);
+  if (tex === 'home')                                     // toldo nas lojas
+    for (const s of [-1, 1]) box(x, z + s * (d / 2 + 0.6), w * 0.7, 0.2, 1.2, pick(['#b23a48', '#2a6f4f', '#e09f3e']), 2.9);
   solid(x, z, w, d);
 }
 
 function tree(x, z, palm) {
   if (palm) {
-    box(x, z, 0.6, 7, 0.6, '#8d6b45');
-    for (const [dx, dz] of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]])
-      box(x + dx, z + dz, dx ? 3.2 : 0.9, 0.3, dz ? 3.2 : 0.9, '#2f8f4e', 6.9);
+    for (let i = 0; i < 6; i++)
+      add(new THREE.CylinderGeometry(0.24 - i * 0.015, 0.28 - i * 0.015, 1.25, 8), i % 2 ? '#8d6b45' : '#7d5e3c',
+        x + i * i * 0.025, 0.6 + i * 1.2, z);
+    for (let i = 0; i < 9; i++) {
+      const leaf = new THREE.ConeGeometry(0.6, 4.2, 4).scale(1, 1, 0.12).rotateZ(-Math.PI / 2).translate(2, 0, 0)
+        .rotateZ(-0.15 - (i % 3) * 0.18).rotateY((i * Math.PI * 2) / 9);
+      add(leaf, i % 2 ? '#2f8f4e' : '#3da35d', x + 0.62, 7.4, z);
+    }
   } else {
-    box(x, z, 0.5, 2.5, 0.5, '#6b4f35');
-    add(new THREE.IcosahedronGeometry(2, 0), '#3f7d46', x, 3.8, z);
+    add(new THREE.CylinderGeometry(0.22, 0.35, 3, 8), '#6b4f35', x, 1.5, z);
+    for (const [dx, dy, dz, r] of [[0, 4.2, 0, 1.9], [1.1, 3.5, 0.4, 1.3], [-1, 3.6, -0.5, 1.4], [0.2, 5.3, -0.2, 1.2]])
+      add(new THREE.IcosahedronGeometry(r, 1), pick(['#3f7d46', '#4f8f4a', '#356b3c']), x + dx, dy, z + dz);
   }
   solid(x, z, 0.6, 0.6);
+}
+
+// poste de luz
+function lamp(x, z) {
+  add(new THREE.CylinderGeometry(0.1, 0.15, 6, 8), '#3d4247', x, 3, z);
+  box(x, z, 0.8, 0.2, 0.4, '#3d4247', 6);
+  box(x, z, 0.5, 0.08, 0.3, '#fff3c4', 5.92);
+  solid(x, z, 0.3, 0.3);
 }
 
 // Percorre os quarteirões entre as ruas e entrega o centro e o tamanho útil.
@@ -73,7 +99,8 @@ function blocks(xs, zs, fn) {
     for (let j = 0; j < zs.length - 1; j++) {
       const w = xs[i + 1] - xs[i] - ROAD, d = zs[j + 1] - zs[j] - ROAD;
       const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2;
-      box(x, z, w, 0.2, d, '#a9a49a');
+      box(x, z, w, 0.2, d, '#bdb8ae', 0, 'walk');
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) lamp(x + sx * (w / 2 - 0.8), z + sz * (d / 2 - 0.8));
       fn(i, j, x, z, w, d);
     }
 }
@@ -90,23 +117,22 @@ function buildRio() {
       return;
     }
     if (i === 2 && j === 0) {          // campinho
-      box(x, z, w - 8, 0.1, d - 8, '#4c9a52', 0.2);
+      box(x, z, w - 8, 0.1, d - 8, '#4c9a52', 0.2, 'grass');
       box(x, z, 0.4, 0.05, d - 8, '#fff', 0.3);
       for (const s of [-1, 1]) box(x + s * (w / 2 - 6), z, 0.4, 3, 9, '#fff', 0.2);
       return;
     }
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 6, 6 + rnd() * (j === 2 ? 22 : 10), d / 2 - 6,
-        pick(['#f2c14e', '#e07a5f', '#81b29a', '#f4f1de', '#7fb7d9', '#d98cb3']), '#4a6d8c');
+        pick(['#f2c14e', '#e07a5f', '#81b29a', '#f4f1de', '#7fb7d9', '#d98cb3']), 'home');
   });
   // calçadão de ondas, areia e mar
   for (let x = -200; x < 200; x += 2.5) {
     const o = Math.sin(x / 6) * 2;
-    box(x, 121, 2.5, 0.22, 8, '#f3efe4');
+    box(x, 121, 2.5, 0.22, 8, '#f3efe4', 0, 'walk');
     box(x, 121 + o, 2.5, 0.24, 2.2, '#2b2b2b');
   }
-  box(0, 145, 420, 0.15, 40, '#ecd59f');
-  box(0, 290, 1000, 0.05, 250, '#1d86b5');
+  box(0, 145, 420, 0.15, 40, '#ecd59f', 0, 'sand');
   for (let x = -170; x <= 170; x += 22) tree(x, 128, true);
   for (let i = 0; i < 40; i++) {
     const x = -180 + rnd() * 360, z = 134 + rnd() * 24, c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d']);
@@ -115,14 +141,14 @@ function buildRio() {
   }
   // morros com casinhas e o rochedo na baía
   for (const [x, z, r, h] of [[-160, -240, 80, 75], [-30, -265, 100, 105], [110, -235, 75, 62], [-280, -40, 70, 80]]) {
-    add(new THREE.ConeGeometry(r, h, 9), '#3c7a47', x, h / 2, z);
+    add(new THREE.ConeGeometry(r, h, 9), '#3c7a47', x, h / 2, z, 'grass');
     for (let k = 0; k < 70; k++) {
       const a = rnd() * Math.PI * 2, t = rnd() * 0.45, rr = r * (1 - t);
       box(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 4, 3.5, 4,
         pick(['#e76f51', '#f4a261', '#e9c46a', '#8ecae6', '#ffffff']), h * t);
     }
   }
-  add(new THREE.SphereGeometry(34, 9, 7).scale(1, 1.9, 1), '#6b6257', 235, 0, 240);
+  add(new THREE.SphereGeometry(34, 32, 24).scale(1, 1.9, 1), '#9a8c7c', 235, 0, 240);
   for (let z = -150; z <= 115; z += 30) solid(-207, z, 6, 30);
 }
 
@@ -153,21 +179,36 @@ function buildSP() {
       return;
     }
     if (i === 2 && j === 2) {          // parque
-      box(x, z, w - 4, 0.1, d - 4, '#4c8a4e', 0.2);
+      box(x, z, w - 4, 0.1, d - 4, '#4c8a4e', 0.2, 'grass');
       for (let k = 0; k < 14; k++) tree(x + (rnd() - 0.5) * (w - 8), z + (rnd() - 0.5) * (d - 8), false);
       return;
     }
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 5, 18 + rnd() * (j === 1 ? 60 : 34), d / 2 - 5,
-        pick(['#8d99ae', '#adb5bd', '#6c757d', '#b08968', '#dee2e6']), pick(['#22333b', '#34526f', '#1b263b']));
+        pick(['#c3cbd9', '#e4e8ec', '#9aa3ab', '#d6b59a', '#ffffff']), 'tower');
   });
-  for (let x = 720; x <= 1080; x += 40) { box(x, -148, 30, 20 + rnd() * 45, 14, '#565d66'); box(x, 150, 30, 20 + rnd() * 45, 14, '#565d66'); }
+  for (let x = 720; x <= 1080; x += 40) { box(x, -148, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower'); box(x, 150, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower'); }
   solid(900, -148, 380, 14); solid(900, 150, 380, 14); solid(1078, 0, 6, 300);
 }
 
 export function buildWorld(scene) {
-  box(400, 0, 2200, 1, 700, '#6f8f5a', -1.02);
+  box(400, -92.5, 2200, 1, 515, '#6f8f5a', -1.02, 'grass');
+  box(850, 240, 1300, 1, 150, '#6f8f5a', -1.02, 'grass');
   buildRio(); buildSP(); buildHighway();
-  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  scene.add(mesh);
+  const materials = makeMaterials();
+  for (const [name, list] of Object.entries(parts)) {
+    const { mat, u, v } = materials[name];
+    const geo = mergeGeometries(list), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / u, uv.getY(i) / v);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+  const normals = waterNormals();
+  normals.repeat.set(60, 16);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 260).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: '#0e6b86', roughness: 0.12, metalness: 0.35, normalMap: normals }));
+  sea.position.set(-100, -0.2, 294);
+  scene.add(sea);
+  return (dt) => { normals.offset.x += dt * 0.02; normals.offset.y += dt * 0.035; };
 }

@@ -1,27 +1,67 @@
 // Veículos e pessoas: modelos simples feitos de caixas e física de arcade.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
 
 const mats = {};
-const mat = (c) => (mats[c] ||= new THREE.MeshLambertMaterial({ color: c }));
-const unit = new THREE.BoxGeometry(1, 1, 1);
-function cube(g, w, h, d, c, x, y, z) {
-  const m = new THREE.Mesh(unit, mat(c));
-  m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m);
+const std = (c, roughness = 0.8, metalness = 0) =>
+  (mats[c + roughness + metalness] ||= new THREE.MeshStandardMaterial({ color: c, roughness, metalness }));
+const paint = (c) => (mats['p' + c] ||= new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.1 }));
+const GLASS = () => std('#1a2a36', 0.05, 0.9), RUBBER = () => std('#111214', 0.9), CHROME = () => std('#cfd4d8', 0.2, 0.9);
+
+const geos = {};
+const cached = (key, make) => (geos[key] ||= make());
+function part(g, geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.castShadow = true; g.add(m);
   return m;
+}
+// junta as peças de mesmo material para desenhar menos vezes
+function bake(g, keep = []) {
+  const byMat = new Map();
+  for (const m of [...g.children]) {
+    if (!m.isMesh || keep.includes(m)) continue;
+    m.updateMatrix();
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    if (!byMat.has(m.material)) byMat.set(m.material, []);
+    byMat.get(m.material).push(geo);
+    g.remove(m);
+  }
+  for (const [mat, list] of byMat) part(g, mergeGeometries(list), mat);
+}
+const rbox = (w, h, d, r = 0.08) => cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, r));
+const capsule = (r, len, drop = 0) => cached(`c${r},${len},${drop}`, () => new THREE.CapsuleGeometry(r, len, 4, 8).translate(0, -drop, 0));
+const sphere = (r) => cached(`s${r}`, () => new THREE.SphereGeometry(r, 14, 10));
+// perfil lateral (z, y) extrudado na largura do carro
+function profile(key, points, width) {
+  return cached(key, () => {
+    const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+    return new THREE.ExtrudeGeometry(shape, { depth: width - 0.24, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 3 })
+      .translate(0, 0, -(width - 0.24) / 2).rotateY(-Math.PI / 2);
+  });
+}
+function wheel(g, x, y, z, r, w) {
+  part(g, cached(`w${r},${w}`, () => new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2)), RUBBER(), x, y, z);
+  part(g, cached(`h${r},${w}`, () => new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.03, 10).rotateZ(Math.PI / 2)), CHROME(), x, y, z);
 }
 
 export function makePerson(shirt, pants = '#2b2d42', skin = '#c68863') {
   const g = new THREE.Group();
-  const legs = [-0.2, 0.2].map((x) => cube(g, 0.28, 0.85, 0.3, pants, x, 0.43, 0));
-  cube(g, 0.75, 0.8, 0.4, shirt, 0, 1.25, 0);
-  cube(g, 0.42, 0.42, 0.42, skin, 0, 1.88, 0);
-  cube(g, 0.46, 0.14, 0.46, '#2b1d14', 0, 2.14, 0);
-  g.userData.legs = legs;
+  const limb = (x, y, geo, mat) => { const p = new THREE.Group(); p.position.set(x, y, 0); part(p, geo, mat); g.add(p); return p; };
+  const legs = [-0.17, 0.17].map((x) => limb(x, 0.92, capsule(0.13, 0.66, 0.46), std(pants)));
+  const arms = [-0.43, 0.43].map((x) => limb(x, 1.55, capsule(0.09, 0.55, 0.34), std(skin)));
+  part(g, capsule(0.28, 0.38), std(shirt), 0, 1.3, 0).scale.z = 0.75;
+  part(g, sphere(0.22), std(skin, 0.7), 0, 1.9, 0);
+  part(g, sphere(0.23), std('#2b1d14'), 0, 1.97, -0.04).scale.y = 0.75;
+  bake(g);
+  g.userData = { legs, arms };
   return g;
 }
 export function walk(g, phase) {
-  g.userData.legs.forEach((l, i) => (l.rotation.x = Math.sin(phase + i * Math.PI) * 0.7));
+  const { legs, arms } = g.userData;
+  legs.forEach((l, i) => (l.rotation.x = Math.sin(phase + i * Math.PI) * 0.7));
+  arms.forEach((a, i) => (a.rotation.x = -Math.sin(phase + i * Math.PI) * 0.5));
 }
 
 export const KINDS = {
@@ -36,29 +76,49 @@ export class Vehicle {
     this.kind = kind; this.spec = KINDS[kind]; this.h = h; this.v = 0;
     const g = (this.mesh = new THREE.Group());
     if (kind === 'moto') {
-      for (const z2 of [-0.8, 0.8]) cube(g, 0.25, 0.7, 0.7, '#111', 0, 0.35, z2);
-      cube(g, 0.45, 0.45, 1.5, color, 0, 0.8, 0);
-      cube(g, 0.9, 0.1, 0.1, '#bbb', 0, 1.25, 0.6);
-      this.rider = new THREE.Group();
-      cube(this.rider, 0.6, 0.75, 0.4, '#222', 0, 1.45, -0.2);
-      cube(this.rider, 0.45, 0.45, 0.45, color, 0, 2.05, -0.1);
-      cube(this.rider, 0.7, 0.6, 0.6, '#e85d04', 0, 1.5, -0.75);  // baú de entrega
-      this.rider.visible = false; g.add(this.rider);
-    } else {
-      const body = kind === 'taxi' ? '#f6bd16' : kind === 'police' ? '#f1f3f5' : color;
-      cube(g, 2.2, 0.75, 4.4, body, 0, 0.8, 0);
-      cube(g, 2.0, 0.75, 2.2, '#1f2f3f', 0, 1.5, -0.25);
-      cube(g, 2.05, 0.12, 2.0, body, 0, 1.93, -0.25);
-      for (const x2 of [-1.1, 1.1]) for (const z2 of [-1.4, 1.4]) cube(g, 0.35, 0.8, 0.8, '#111', x2, 0.4, z2);
-      for (const x2 of [-0.7, 0.7]) {
-        cube(g, 0.45, 0.2, 0.1, '#fff6bf', x2, 0.9, 2.21);
-        cube(g, 0.45, 0.2, 0.1, '#ff2b2b', x2, 0.9, -2.21);
+      for (const z2 of [-0.75, 0.75]) wheel(g, 0, 0.38, z2, 0.38, 0.2);
+      part(g, rbox(0.3, 0.35, 0.9), std('#2a2d30', 0.4, 0.7), 0, 0.55, 0);
+      part(g, rbox(0.44, 0.36, 0.75, 0.16), paint(color), 0, 0.92, 0.25);
+      part(g, rbox(0.34, 0.16, 0.8), RUBBER(), 0, 0.93, -0.45);
+      for (const x2 of [-0.14, 0.14]) part(g, capsule(0.04, 0.85), CHROME(), x2, 0.78, 0.66).rotation.x = -0.35;
+      part(g, capsule(0.035, 0.75), RUBBER(), 0, 1.25, 0.5).rotation.z = Math.PI / 2;
+      part(g, sphere(0.13), std('#fff6bf', 0.2), 0, 1.08, 0.7);
+      part(g, capsule(0.07, 0.8), CHROME(), 0.22, 0.45, -0.35).rotation.x = Math.PI / 2;
+      const r = (this.rider = new THREE.Group());
+      part(r, capsule(0.26, 0.42), std('#23262b'), 0, 1.5, -0.15).rotation.x = 0.3;
+      part(r, sphere(0.26), paint(color), 0, 2.05, 0.02);
+      part(r, rbox(0.36, 0.14, 0.12), GLASS(), 0, 2.06, 0.23);
+      for (const x2 of [-0.22, 0.22]) {
+        part(r, capsule(0.11, 0.45), std('#2b2d42'), x2, 1.02, 0).rotation.x = -1.1;
+        part(r, capsule(0.08, 0.55), std('#23262b'), x2 * 1.4, 1.48, 0.22).rotation.x = -1.15;
       }
+      part(r, rbox(0.72, 0.62, 0.6, 0.06), std('#e85d04', 0.6), 0, 1.45, -0.75);  // baú de entrega
+      bake(r);
+      r.visible = false; g.add(r);
+    } else {
+      const body = paint(kind === 'taxi' ? '#f6bd16' : kind === 'police' ? '#e9ecef' : color);
+      part(g, profile('body', [[-2.2, 0.42], [2.2, 0.42], [2.22, 0.85], [1.9, 1.02], [0.95, 1.13], [-1.75, 1.15], [-2.2, 1.02]], 2.1), body);
+      part(g, profile('glass', [[-1.55, 1.12], [0.95, 1.1], [0.3, 1.75], [-1.05, 1.77]], 1.84), GLASS());
+      part(g, rbox(1.82, 0.12, 1.5, 0.05), body, 0, 1.82, -0.38);
+      part(g, rbox(1.9, 0.62, 0.12, 0.04), body, 0, 1.45, -0.4);        // coluna central
+      for (const x2 of [-0.98, 0.98]) {
+        for (const z2 of [-1.45, 1.45]) wheel(g, x2, 0.45, z2, 0.45, 0.34);
+        part(g, rbox(0.28, 0.16, 0.16), body, x2 * 1.16, 1.2, 0.75);    // retrovisor
+      }
+      part(g, rbox(2.14, 0.22, 0.2), RUBBER(), 0, 0.52, 2.2);
+      part(g, rbox(2.14, 0.22, 0.2), RUBBER(), 0, 0.52, -2.2);
+      part(g, rbox(0.8, 0.16, 0.06), CHROME(), 0, 0.82, 2.33);
+      for (const x2 of [-0.7, 0.7]) {
+        part(g, rbox(0.42, 0.18, 0.08), std('#fffbe0', 0.1, 0.3), x2, 0.86, 2.31);
+        part(g, rbox(0.42, 0.18, 0.08), std('#c1121f', 0.2, 0.3), x2, 0.9, -2.31);
+      }
+      if (kind === 'taxi') part(g, rbox(0.55, 0.22, 0.3), std('#fff', 0.4), 0, 1.98, -0.3);
       if (kind === 'police') {
-        cube(g, 2.24, 0.3, 4.44, '#1d3557', 0, 0.8, 0);
-        this.lights = [-0.45, 0.45].map((x2) => cube(g, 0.7, 0.25, 0.4, '#e63946', x2, 2.1, -0.25));
+        for (const x2 of [-1.06, 1.06]) part(g, rbox(0.04, 0.28, 3.6, 0.02), std('#1d3557', 0.4, 0.4), x2, 0.8, 0);
+        this.lights = [-0.42, 0.42].map((x2, i) => part(g, rbox(0.7, 0.2, 0.35), std(i ? '#2f6bff' : '#ff3040', 0.2), x2, 1.98, -0.38));
       }
     }
+    bake(g, this.lights);
     g.position.set(x, 0, z); g.rotation.y = h; scene.add(g);
   }
   get pos() { return this.mesh.position; }
