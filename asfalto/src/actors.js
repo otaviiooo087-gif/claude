@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
 import { PIER } from './beach.js';
 import { register } from './skins.js';
+import { buildCar, buildBike, wheel, STYLE_NAMES } from './carros.js';
 
 const mats = {};
 const std = (c, roughness = 0.8, metalness = 0) =>
@@ -35,19 +36,6 @@ function bake(g, keep = []) {
 const rbox = (w, h, d, r = 0.08) => cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, r));
 const capsule = (r, len, drop = 0) => cached(`c${r},${len},${drop}`, () => new THREE.CapsuleGeometry(r, len, 4, 8).translate(0, -drop, 0));
 const sphere = (r) => cached(`s${r}`, () => new THREE.SphereGeometry(r, 14, 10));
-// perfil lateral (z, y) extrudado na largura do carro
-function profile(key, points, width) {
-  return cached(key, () => {
-    const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
-    return new THREE.ExtrudeGeometry(shape, { depth: width - 0.24, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 3 })
-      .translate(0, 0, -(width - 0.24) / 2).rotateY(-Math.PI / 2);
-  });
-}
-function wheel(g, x, y, z, r, w) {
-  part(g, cached(`w${r},${w}`, () => new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2)), RUBBER(), x, y, z);
-  part(g, cached(`h${r},${w}`, () => new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.03, 10).rotateZ(Math.PI / 2)), CHROME(), x, y, z);
-}
-
 const HAIR = ['#2b1d14', '#111111', '#6b4423', '#a67b3d', '#444444'];
 let looks = 0;
 export function makePerson(shirt, pants = '#2b2d42', skin = '#c68863', { female = false, beach = false } = {}) {
@@ -123,20 +111,6 @@ export const KINDS = {
   boat: { top: 22, acc: 9, turn: 1.6, r: 1.5 },
 };
 
-const STYLES = [
-  { name: 'sedan', body: [[-2.2, 0.42], [2.2, 0.42], [2.22, 0.85], [1.9, 1.02], [0.95, 1.13], [-1.75, 1.15], [-2.2, 1.02]],
-    glass: [[-1.55, 1.12], [0.95, 1.1], [0.3, 1.75], [-1.05, 1.77]], roof: [-1.13, 0.37, 1.82] },
-  { name: 'hatch', body: [[-2.0, 0.42], [2.2, 0.42], [2.22, 0.82], [1.85, 0.98], [0.9, 1.12], [-2.1, 1.18]],
-    glass: [[-2.05, 1.14], [0.9, 1.1], [0.15, 1.78], [-1.8, 1.8]], roof: [-1.85, 0.25, 1.86] },
-  { name: 'suv', body: [[-2.2, 0.46], [2.2, 0.46], [2.24, 1.05], [2.0, 1.2], [1.05, 1.3], [-2.22, 1.3]],
-    glass: [[-2.1, 1.28], [1.05, 1.27], [0.5, 2.0], [-2.0, 2.02]], roof: [-2.05, 0.55, 2.08] },
-  { name: 'popular', body: [[-1.75, 0.42], [1.95, 0.42], [1.98, 0.85], [1.6, 1.02], [0.85, 1.14], [-1.85, 1.2]],
-    glass: [[-1.82, 1.16], [0.85, 1.12], [0.2, 1.82], [-1.6, 1.84]], roof: [-1.65, 0.3, 1.9] },
-  { name: 'perua', body: [[-2.2, 0.46], [2.15, 0.46], [2.2, 1.15], [2.0, 1.35], [-2.2, 1.35]],
-    glass: [[-2.14, 1.33], [2.0, 1.33], [1.65, 2.2], [-2.1, 2.22]], roof: [-2.15, 1.7, 2.28] },
-  { name: 'pickup', body: [[-2.4, 0.46], [2.2, 0.46], [2.22, 0.95], [1.9, 1.12], [1.0, 1.22], [-2.4, 1.2]],
-    glass: [[-0.55, 1.2], [1.0, 1.2], [0.4, 1.86], [-0.5, 1.88]], roof: [-0.55, 0.47, 1.93] },
-];
 let cars = 0;
 
 export class Vehicle {
@@ -144,14 +118,7 @@ export class Vehicle {
     this.kind = kind; this.spec = KINDS[kind]; this.h = h; this.v = 0;
     const g = (this.mesh = new THREE.Group());
     if (kind === 'moto') {
-      for (const z2 of [-0.75, 0.75]) wheel(g, 0, 0.38, z2, 0.38, 0.2);
-      part(g, rbox(0.3, 0.35, 0.9), std('#2a2d30', 0.4, 0.7), 0, 0.55, 0);
-      part(g, rbox(0.44, 0.36, 0.75, 0.16), paint(color), 0, 0.92, 0.25);
-      part(g, rbox(0.34, 0.16, 0.8), RUBBER(), 0, 0.93, -0.45);
-      for (const x2 of [-0.14, 0.14]) part(g, capsule(0.04, 0.85), CHROME(), x2, 0.78, 0.66).rotation.x = -0.35;
-      part(g, capsule(0.035, 0.75), RUBBER(), 0, 1.25, 0.5).rotation.z = Math.PI / 2;
-      part(g, sphere(0.13), std('#fff6bf', 0.2), 0, 1.08, 0.7);
-      part(g, capsule(0.07, 0.8), CHROME(), 0.22, 0.45, -0.35).rotation.x = Math.PI / 2;
+      buildBike(g, color);
       const r = (this.rider = new THREE.Group());
       part(r, capsule(0.26, 0.42), std('#23262b'), 0, 1.5, -0.15).rotation.x = 0.3;
       part(r, sphere(0.26), paint(color), 0, 2.05, 0.02);
@@ -182,37 +149,8 @@ export class Vehicle {
       }
       part(g, rbox(1.8, 0.35, 0.05), std('#111', 0.3), 0, 2.9, 4.52);
     } else {
-      const body = paint(kind === 'taxi' ? '#f6bd16' : kind === 'police' ? '#15171b' : color);
-      const style = STYLES.find((t) => t.name === styleName) || (kind === 'car' ? STYLES[cars++ % STYLES.length] : STYLES[0]);
-      part(g, profile(`body-${style.name}`, style.body, 2.1), body);
-      part(g, profile(`glass-${style.name}`, style.glass, 1.84), GLASS());
-      const [r0, r1, ry] = style.roof;
-      part(g, rbox(1.82, 0.1, r1 - r0, 0.04), body, 0, ry, (r0 + r1) / 2);
-      for (const x2 of [-0.93, 0.93]) part(g, rbox(0.06, ry - 1.1, 0.12, 0.02), body, x2, (ry + 1.1) / 2, (r0 + r1) / 2 - 0.05);
-      for (const x2 of [-0.98, 0.98]) {
-        for (const z2 of [-1.45, 1.45]) {
-          wheel(g, x2, 0.45, z2, 0.45, 0.34);
-          part(g, cached('arch', () => new THREE.TorusGeometry(0.53, 0.07, 6, 16, Math.PI).rotateY(Math.PI / 2)), RUBBER(), x2 * 1.07, 0.47, z2);
-          for (let k = 0; k < 3; k++) part(g, rbox(0.03, 0.06, 0.46, 0.01), RUBBER(), x2 * 1.2, 0.45, z2).rotation.x = (k * Math.PI) / 3;
-        }
-        part(g, rbox(0.28, 0.16, 0.16), body, x2 * 1.16, 1.2, 0.75);    // retrovisor
-        for (const z2 of [0.15, -0.75]) part(g, rbox(0.03, 0.06, 0.2, 0.01), CHROME(), x2 * 1.075, 0.98, z2);  // maçanetas
-        part(g, rbox(0.02, 0.62, 0.02, 0.005), RUBBER(), x2 * 1.073, 0.8, -0.2);  // vão das portas
-      }
-      part(g, rbox(2.14, 0.24, 0.22), RUBBER(), 0, 0.52, 2.2);
-      part(g, rbox(2.14, 0.24, 0.22), RUBBER(), 0, 0.52, -2.2);
-      for (let k = 0; k < 3; k++) part(g, rbox(0.8, 0.035, 0.05, 0.01), CHROME(), 0, 0.74 + k * 0.08, 2.33);   // grade
-      for (const z2 of [2.34, -2.34]) part(g, rbox(0.52, 0.15, 0.03, 0.01), std('#eef2f5', 0.4), 0, z2 > 0 ? 0.52 : 0.72, z2);  // placa
-      for (const x2 of [-0.72, 0.72]) {
-        part(g, rbox(0.46, 0.2, 0.08), std('#fffbe0', 0.08, 0.4), x2, 0.86, 2.31);
-        part(g, rbox(0.42, 0.18, 0.08), std('#c1121f', 0.2, 0.3), x2, 0.9, -2.31);
-      }
-      part(g, capsule(0.06, 0.2), CHROME(), 0.6, 0.42, -2.3).rotation.x = Math.PI / 2;
-      if (kind === 'taxi') part(g, rbox(0.55, 0.22, 0.3), std('#fff', 0.4), 0, 1.98, -0.3);
-      if (kind === 'police') {
-        for (const x2 of [-1.06, 1.06]) part(g, rbox(0.04, 0.28, 3.6, 0.02), std('#e9ecef', 0.4, 0.4), x2, 0.8, 0);
-        this.lights = [-0.42, 0.42].map((x2, i) => part(g, rbox(0.7, 0.2, 0.35), std(i ? '#2f6bff' : '#ff3040', 0.2), x2, 1.98, -0.38));
-      }
+      const mix = STYLE_NAMES.includes(styleName) ? styleName : kind === 'car' ? STYLE_NAMES[cars++ % STYLE_NAMES.length] : 'sedan';
+      this.lights = buildCar(g, kind, mix, color);
     }
     bake(g, this.lights);
     g.position.set(x, 0, z); g.rotation.y = h; scene.add(g);

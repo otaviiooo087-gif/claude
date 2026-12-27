@@ -6,11 +6,14 @@ import { storefront } from './lojas.js';
 import { ARMORIES, HQS, BUSINESSES } from './crime.js';
 
 const CARS = [
-  { name: 'Moto Beija-flor 160', kind: 'moto', price: 2500, color: '#c1121f' },
+  { name: 'Moto Beija-flor 150', kind: 'moto', price: 2500, color: '#c1121f' },
   { name: 'Sabiá 1.0 (popular)', kind: 'car', style: 'popular', price: 4000, color: '#f4f4f2', top: 0.85 },
   { name: 'Ipê Sedã', kind: 'car', style: 'sedan', price: 9000, color: '#1c1e21', top: 1.05 },
   { name: 'Carcará Picape', kind: 'car', style: 'pickup', price: 15000, color: '#a4161a', top: 1.1 },
   { name: 'Tucano SUV', kind: 'car', style: 'suv', price: 22000, color: '#1d4e89', top: 1.2 },
+  { name: 'Besouro 1300 (clássico)', kind: 'car', style: 'besouro', price: 3000, color: '#3f8fb5', top: 0.75 },
+  { name: 'Quadradinho 1.0', kind: 'car', style: 'quadrado', price: 5500, color: '#a4161a', top: 0.95 },
+  { name: 'Cargueira (picapinha)', kind: 'car', style: 'picapinha', price: 11000, color: '#b9bec3', top: 1.0 },
 ];
 const QUIZ = [
   ['Ao abordar um suspeito desarmado, o policial deve:', ['Agir com o mínimo de força', 'Atirar para o alto'], 0],
