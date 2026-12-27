@@ -353,7 +353,11 @@ function frame(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-startMission(0);
+// mantém o progresso se a página publicada for atualizada
+window.claude?.hot?.snapshot(() => ({ mission, money }));
+const boot = (d) => { money = d?.money || 0; startMission(d?.mission || 0); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
+else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
 window.__game = { player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
