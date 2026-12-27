@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Asfalto: Rio–Sampa</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  canvas{display:block}
+  .hud{position:fixed;text-shadow:0 2px 4px #000;pointer-events:none}
+  #mission{top:10px;left:10px;max-width:min(360px,55vw);background:#0009;padding:10px 14px;border-radius:10px;font-size:14px}
+  #stats{top:10px;right:10px;text-align:right;font-size:18px;font-weight:700}
+  #stars{color:#ffd23f;font-size:24px}
+  #map{position:fixed;left:10px;bottom:10px;border-radius:10px;background:#000a}
+  #msg{top:36%;width:100%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800}
+  #hint{bottom:14px;width:100%;text-align:center;font-size:15px}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#10243fee,#f2753bdd);text-align:center;padding:20px;z-index:5}
+  #start h1{margin:0;font-size:clamp(34px,8vw,72px);letter-spacing:2px}
+  #start button{font:700 22px system-ui;padding:14px 46px;border:0;border-radius:40px;background:#ffd23f;cursor:pointer}
+  #touch{display:none}
+  .touch #touch{display:block}
+  .touch #map{top:96px;bottom:auto;transform:scale(.75);transform-origin:top left}
+  .touch #hint{bottom:190px}
+  #touch button{position:fixed;width:66px;height:66px;border-radius:50%;border:2px solid #fff8;background:#0006;color:#fff;font:700 20px system-ui;touch-action:none}
+</style>
+</head>
+<body>
+<div id="mission" class="hud"></div>
+<div id="stats" class="hud"><div id="money"></div><div id="stars"></div><div id="speed"></div><div id="place"></div></div>
+<canvas id="map" width="190" height="130"></canvas>
+<div id="msg" class="hud"></div>
+<div id="hint" class="hud"></div>
+<div id="touch">
+  <button data-k="KeyA" style="left:14px;bottom:40px">◀</button>
+  <button data-k="KeyD" style="left:96px;bottom:40px">▶</button>
+  <button data-k="KeyW" style="right:14px;bottom:110px">▲</button>
+  <button data-k="KeyS" style="right:14px;bottom:30px">▼</button>
+  <button data-k="KeyE" style="right:96px;bottom:70px">E</button>
+  <button data-k="Space" style="right:178px;bottom:30px">✋</button>
+</div>
+<div id="start">
+  <h1>ASFALTO<br><small>Rio–Sampa</small></h1>
+  <p>Nando tem uma moto velha, muita conta atrasada<br>e um pacote que precisa chegar em São Paulo.</p>
+  <p>WASD / setas: mover · E: veículo · Shift: correr · Espaço: freio · M: música</p>
+  <button id="play">JOGAR</button>
+</div>
+<script>/*GAME*/</script>
+</body>
+</html>
