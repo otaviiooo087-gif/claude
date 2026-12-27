@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildWorld, nodes, roads, solids, rnd, ROAD } from './world.js';
 import { Vehicle, makePerson, walk, collide } from './actors.js';
 import { makeSky, SUN_DIR } from './sky.js';
-import { initAudio, updateAudio, toggleMute, beep, shotSound } from './audio.js';
+import { initAudio, updateAudio, toggleMute, beep, shotSound, crashSound, thudSound } from './audio.js';
 import { spots, bumps } from './street.js';
 import { SHOP_ITEMS } from './shops.js';
 import { ground } from './terrain.js';
@@ -10,6 +10,7 @@ import { loadSkins, updateSkins } from './skins.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
+import { createImpacts } from './impacto.js';
 import { createCity } from './cidade.js';
 import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
@@ -52,8 +53,10 @@ const animateWorld = buildWorld(scene);
 // garoa paulistana
 const drops = new Float32Array(1500 * 3);
 for (let i = 0; i < drops.length; i += 3) drops.set([(rnd() - 0.5) * 80, rnd() * 30, (rnd() - 0.5) * 80], i);
-const rain = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(drops, 3)),
-  new THREE.PointsMaterial({ color: '#dbe7f3', size: 0.12 }));
+const streaks = new Float32Array((drops.length / 3) * 6);
+for (let i = 0; i < drops.length / 3; i++) streaks.set([drops[i * 3], drops[i * 3 + 1], drops[i * 3 + 2], drops[i * 3] + 0.08, drops[i * 3 + 1] + 0.75, drops[i * 3 + 2]], i * 6);
+const rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(streaks, 3)),
+  new THREE.LineBasicMaterial({ color: '#aab8c6', transparent: true, opacity: 0.32, depthWrite: false }));
 scene.add(rain);
 
 // ---------- personagens e veículos ----------
@@ -121,9 +124,24 @@ const crime = createCrime({
   scene, player, people, say, beep, shotSound,
   api: {
     money: () => money, pay: (n) => (money += n), wanted: () => wanted, addWanted: (n) => n && addWanted(n),
-    save: () => save(), die: () => respawn(Math.round(money * 0.1)),
+    save: () => save(), die: () => knockout(),
   },
 });
+
+const impacts = createImpacts({
+  scene, player, people, bumps, road: ROAD, say, crash: crashSound, thud: thudSound,
+  hurt: (n) => crime.damage(n), addWanted: (n) => addWanted(n), wanted: () => wanted,
+  onThrown: () => { if (player.car) { player.car.v = 0; enterExit(); } },
+});
+// apagou: tela escura, o personagem cai e acorda no hospital
+function knockout() {
+  if (player.car) { player.car.v = 0; enterExit(); }
+  closeMenu();
+  const cost = Math.round(money * 0.1);
+  $('ko').innerHTML = `<b>VOCÊ APAGOU</b><span>Levando para o hospital · R$ ${cost}</span>`;
+  $('ko').classList.add('on');
+  impacts.ko(() => { $('ko').classList.remove('on'); respawn(cost); say('Você acordou no hospital', 2.5); });
+}
 
 // ---------- missões ----------
 const MISSIONS = [
@@ -234,6 +252,7 @@ function save() {
 const keys = {};
 let started = false;
 function press(code) {
+  if (impacts.fallen && (code === 'KeyE' || code === 'KeyP' || code === 'KeyG')) return;
   if (code === 'KeyE') interact();
   if (code === 'KeyG') (openAt ? closeMenu() : showMenu(city.gps()));
   if (code === 'KeyQ') crime.switchWeapon();
@@ -397,6 +416,7 @@ function updateTraffic(dt, target) {
     let diff = Math.atan2(tx - c.pos.x, tz - c.pos.z) - c.h;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     c.h += diff * Math.min(1, dt * 5);
+    if (c.stun > 0) { c.stun -= dt; c.v = 0; continue; }
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     const blocked = [target, ...traffic.map((o) => o.pos)].some((p) => {
       const ox = p.x - c.pos.x, oz = p.z - c.pos.z, f = ox * fx + oz * fz;
@@ -405,7 +425,7 @@ function updateTraffic(dt, target) {
     c.wait = blocked ? (c.wait || 0) + dt : 0;
     const slow = bumps.some((b) => Math.abs(c.pos.x - b.x) < 5 && Math.abs(c.pos.z - b.z) < ROAD / 2);
     const want = blocked && c.wait < 4 ? 0 : slow ? 4 : c.cruise;  // depois de um tempo, fura o bloqueio
-    c.v += THREE.MathUtils.clamp(want - c.v, -30 * dt, 6 * dt);
+    c.v += THREE.MathUtils.clamp(want - c.v, -15 * dt, 6 * dt);
     c.pos.x += fx * c.v * dt; c.pos.z += fz * c.v * dt;
     c.mesh.rotation.y = c.h;
   }
@@ -417,8 +437,9 @@ function updatePeople(dt) {
     const m = p.mesh;
     if (p.dead) continue;
     if (p.down > 0) {
+      impacts.flying(dt, p);
       p.down -= dt;
-      if (p.down <= 0) m.rotation.x = 0;
+      if (p.down <= 0) { m.rotation.x = 0; p.fly = null; }
       continue;
     }
     const len = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z);
@@ -428,9 +449,9 @@ function updatePeople(dt) {
     m.rotation.y = Math.atan2((p.b.x - p.a.x) * p.dir, (p.b.z - p.a.z) * p.dir);
     walk(m, (p.t * len) * 3);
     if (car && Math.abs(car.v) > 5 && car.pos.distanceTo(m.position) < 2) {
-      if (Math.abs(car.v) > 18) crime.hurt(p, 100);
-      else { p.down = 5; m.rotation.x = -Math.PI / 2; m.position.y = 0.3; if (Math.abs(car.v) > 11) addWanted(1); }
-      car.v *= 0.6;
+      if (Math.abs(car.v) > 18) { impacts.launch(p, car); crime.hurt(p, 100); }
+      else { impacts.launch(p, car); if (Math.abs(car.v) > 11) addWanted(1); }
+      car.v *= 0.7;
     }
   }
 }
@@ -481,18 +502,11 @@ function updatePlayer(dt) {
   const steer = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
   if (player.car) {
     const c = player.car, impact = c.drive(dt, gas, steer, down('Space'));
-    for (const o of [...traffic, ...parked, ...cops]) {
-      if (o === c) continue;
-      const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, d = Math.hypot(dx, dz), min = c.spec.r + o.spec.r;
-      if (d >= min || d === 0) continue;
-      c.pos.x += (dx / d) * (min - d); c.pos.z += (dz / d) * (min - d);
-      if (Math.abs(c.v) > 24 && !wanted) addWanted(1);
-      c.v *= 0.5;
-    }
-    if (impact > 18) say('Batida!', 0.8);
-    const bump = bumps.some((b) => Math.abs(c.pos.x - b.x) < 1 && Math.abs(c.pos.z - b.z) < ROAD / 2);
-    if (bump && !c.onBump && Math.abs(c.v) > 9) { c.v *= 0.45; say('Lombada!', 0.7); }
-    c.onBump = bump; c.pos.y = c.kind === 'boat' ? Math.sin(performance.now() / 400) * 0.1 : ground(c.pos.x, c.pos.z) + (bump ? 0.14 : 0);
+    impacts.wallHit(c, impact);
+    impacts.carHits(c, [...traffic, ...parked, ...cops]);
+    if (!player.car) return;                                   // arremessado da moto
+    const hop = impacts.bumpRide(dt, c);
+    c.pos.y = c.kind === 'boat' ? Math.sin(performance.now() / 400) * 0.1 : ground(c.pos.x, c.pos.z) + hop;
     player.mesh.position.set(c.pos.x, 0, c.pos.z);
     return;
   }
@@ -511,7 +525,7 @@ function updatePlayer(dt) {
 // põe todo mundo na altura do terreno
 function settle() {
   const lift = (m) => (m.position.y = ground(m.position.x, m.position.z));
-  lift(player.mesh);
+  if (!impacts.fallen) lift(player.mesh); else player.mesh.position.y = ground(player.mesh.position.x, player.mesh.position.z) + 0.25;
   for (const p of people) if (!p.dead && !(p.down > 0)) lift(p.mesh);
   for (const a of [...crime.foes, ...crime.crew]) if (!a.dead) lift(a.mesh);
   for (const c of [...cops, ...parked]) if (c.kind !== 'boat') lift(c.mesh);
@@ -532,6 +546,8 @@ function updateCamera(dt) {
   camPos.set(pos.x - Math.sin(h) * dist, 0, pos.z - Math.cos(h) * dist);
   camPos.y = Math.max(pos.y + (c ? 5 : 3), ground(camPos.x, camPos.z) + 3);
   camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 6));
+  const k = impacts.shake;
+  camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
   first = false;
   look.set(pos.x, pos.y + (c ? 1.8 : 1.6), pos.z);
   camera.lookAt(look);
@@ -554,7 +570,10 @@ function updateWeather(dt, pos) {
   if (!rain.visible) return;
   rain.position.set(pos.x, 0, pos.z);
   const a = rain.geometry.attributes.position;
-  for (let i = 0; i < a.count; i++) a.setY(i, (a.getY(i) - 22 * dt + 30) % 30);
+  for (let i = 0; i < a.count; i += 2) {
+    const y = (a.getY(i) - 26 * dt + 30) % 30;
+    a.setY(i, y); a.setY(i + 1, y + 0.75);
+  }
   a.needsUpdate = true;
 }
 
@@ -616,13 +635,17 @@ function frame(now) {
   autoQuality(elapsed);
   const pos = player.mesh.position;
   if (started) {
-    updatePlayer(dt);
+    const vehicles = [...traffic, ...parked, ...cops];
+    if (!impacts.update(dt, vehicles)) {
+      updatePlayer(dt);
+      if (!player.car) impacts.walkerHits(vehicles);
+    }
     updateTraffic(dt, pos);
     updatePeople(dt);
     updatePolice(dt, pos);
     updateMission(dt, pos);
     updateCards(dt, pos);
-    if (keys.KeyF || keys.Mouse) crime.shoot();
+    if ((keys.KeyF || keys.Mouse) && !impacts.fallen) crime.shoot();
     crime.update(dt, pos);
     romance.update(pos);
     $('job').textContent = city.update(dt, pos);
@@ -669,4 +692,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

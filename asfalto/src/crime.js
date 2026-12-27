@@ -309,7 +309,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   }
 
   return {
-    state: s, foes, crew, update, shoot, hurt, menu, gain, rank,
+    state: s, foes, crew, update, shoot, damage, hurt, menu, gain, rank,
     switchWeapon() {
       const have = Object.keys(s.ammo).map(Number).sort();
       if (!have.length) return say('Compre uma arma na armaria', 1.5);

@@ -83,4 +83,18 @@ export function shotSound(kind = 0, vol = 1) {
   burst(t, len, 0.55 * vol * power, 'lowpass', bright, true);     // estouro e eco
   tone(thump, t, len * 0.8, 0.5 * vol * power, 'sine', 40);       // pancada grave
 }
+// lataria amassando e vidro
+export function crashSound(vol = 1) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  burst(t, 0.35, 0.7 * vol, 'lowpass', 900, true);
+  burst(t + 0.02, 0.18, 0.45 * vol, 'highpass', 3200);
+  tone(70, t, 0.3, 0.6 * vol, 'sine', 35);
+}
+export function thudSound(vol = 1) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  burst(t, 0.12, 0.3 * vol, 'lowpass', 350);
+  tone(90, t, 0.18, 0.5 * vol, 'sine', 40);
+}
 export function beep(freq = 880) { if (ctx) tone(freq, ctx.currentTime, 0.25, 0.1, 'triangle'); }

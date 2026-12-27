@@ -83,7 +83,8 @@ export function dressStreets({ xs, zs, names, box, add, solid, rnd, road }) {
     zs.forEach((z, j) => {
       if ((i + j) % 4 === 1) bumps.push({ x: x + 14, z });
       if ((i + j) % 4 === 1)
-        for (let k = -half + 1; k < half; k += 1) box(x + 14, z + k, 1.1, 0.09, 0.9, (Math.round(k) & 1) ? '#f2c400' : '#222', 0.12);
+        for (let k = -half + 0.5; k < half; k += 1)
+          add(new THREE.CylinderGeometry(0.75, 0.75, 1, 20, 1, false).rotateX(Math.PI / 2).scale(1, 0.3, 1), (Math.floor(k + half) & 1) ? '#f2c400' : '#26272b', x + 14, 0.08, z + k);
       const side = z + half + 1.3;
       if ((i + 2 * j) % 5 === 0) {                 // barraca de pastel
         box(x - 14, side, 2.4, 1.1, 1.2, '#f1f1ee', 0.2);
