@@ -1,35 +1,33 @@
-// Céu com sol e nuvens; também serve de reflexo para vidros, carros e mar.
+// Céu fotográfico (Poly Haven "Kloofendal 48d Partly Cloudy", CC0); vira nublado em São Paulo.
 import * as THREE from 'three';
+import { image } from './textures.js';
+import photo from '../assets/env/sky.jpg';
 
-export const SUN_DIR = new THREE.Vector3(0.45, 0.62, 0.35).normalize();
+// posição do sol na própria foto, para as sombras baterem com o céu
+const AZ = (0.6299 - 0.5) * Math.PI * 2, EL = THREE.MathUtils.degToRad(28.7);
+export const SUN_DIR = new THREE.Vector3(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), Math.cos(EL) * Math.sin(AZ));
 
 export function makeSky() {
-  const uniforms = { overcast: { value: 0 }, sunDir: { value: SUN_DIR } };
+  const map = image(photo, 'jpeg', true);
+  map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; map.anisotropy = 1;
+  const uniforms = { overcast: { value: 0 }, map: { value: map } };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms,
     vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
     fragmentShader: `
-      uniform float overcast; uniform vec3 sunDir; varying vec3 d;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-        return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+1.), f.x), f.y); }
+      uniform float overcast; uniform sampler2D map; varying vec3 d;
       void main(){
-        vec3 v = normalize(d); float up = max(v.y, 0.);
-        vec3 col = mix(vec3(.62,.77,.9), vec3(.1,.33,.72), pow(up, .6));
-        vec2 p = v.xz / (up + .12) * 1.6;
-        float c = n(p)*.55 + n(p*2.3)*.3 + n(p*5.1)*.15;
-        col = mix(col, vec3(1.), smoothstep(.52, .8, c) * smoothstep(.02, .18, up));
-        float s = max(dot(v, sunDir), 0.);
-        col += vec3(1.,.85,.55) * (pow(s, 900.)*6. + pow(s, 12.)*.18);
-        vec3 gray = mix(vec3(.27,.3,.34), vec3(.17,.2,.25), pow(up,.5)) * (.85 + c*.35);
-        col = mix(col, gray, overcast);
-        if (v.y < 0.) col = mix(col, vec3(.18,.2,.16), min(1., -v.y*8.));
+        vec3 v = normalize(d);
+        vec2 uv = vec2(atan(v.z, v.x) / 6.28318 + .5, asin(clamp(v.y, -1., 1.)) / 3.14159 + .5);
+        vec3 col = texture2D(map, uv).rgb * 1.15;
+        float l = dot(col, vec3(.3, .6, .1));
+        col = mix(col, vec3(l) * vec3(.42, .45, .5), overcast);
         gl_FragColor = vec4(col, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), mat);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), mat);
   mesh.frustumCulled = false;
   return { mesh, uniforms };
 }

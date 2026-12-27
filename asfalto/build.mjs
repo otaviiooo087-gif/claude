@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const { outputFiles } = await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false,
-  loader: { '.glb': 'base64' },
+  loader: { '.glb': 'base64', '.jpg': 'base64', '.hdr': 'base64' },
   legalComments: 'none',
   banner: { js: '/* Personagens: Microsoft Rocketbox, (c) 2020 Microsoft, licença MIT (texto em assets/LICENSE-Rocketbox.md) */' },
 });

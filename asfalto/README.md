@@ -31,3 +31,6 @@ O código fica em `src/`. Depois de editar:
 
 ## Créditos
 Personagens e animações: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT (`assets/LICENSE-Rocketbox.md`), com texturas reduzidas; o protagonista usa um deles com pele e mochila alteradas. A conversão está em `tools/`.
+
+Céu e texturas: [Poly Haven](https://polyhaven.com) (CC0). Oclusão de ambiente: N8AO (CC0). Direção de arte em `ART_DIRECTION.md`; recursos em `ASSET_REGISTRY.json`.
+`#alta` no fim do endereço força a qualidade máxima.

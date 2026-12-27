@@ -1,0 +1,646 @@
+{
+ "atualizado": "2026-12-27",
+ "assets": [
+  {
+   "id": "personagem/female_adult_01",
+   "categoria": "personagem",
+   "nome": "Female_Adult_01",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Female_Adult_01.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/female_adult_05",
+   "categoria": "personagem",
+   "nome": "Female_Adult_05",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Female_Adult_05.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/female_adult_12",
+   "categoria": "personagem",
+   "nome": "Female_Adult_12",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Female_Adult_12.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/male_adult_05",
+   "categoria": "personagem",
+   "nome": "Male_Adult_05",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Male_Adult_05.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/male_adult_07",
+   "categoria": "personagem",
+   "nome": "Male_Adult_07",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Male_Adult_07.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/male_adult_08",
+   "categoria": "personagem",
+   "nome": "Male_Adult_08",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Male_Adult_08.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/male_adult_12",
+   "categoria": "personagem",
+   "nome": "Male_Adult_12",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Male_Adult_12.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/nando",
+   "categoria": "personagem",
+   "nome": "Nando (protagonista)",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Nando.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_protagonista.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "reprovado: não corresponde à referência"
+  },
+  {
+   "id": "personagem/police_male_01",
+   "categoria": "personagem",
+   "nome": "Police_Male_01",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Police_Male_01.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/sports_female_01",
+   "categoria": "personagem",
+   "nome": "Sports_Female_01",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Sports_Female_01.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "personagem/sports_male_01",
+   "categoria": "personagem",
+   "nome": "Sports_Male_01",
+   "dimensoes_m": [
+    0.6,
+    1.8,
+    0.4
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/avatars/Sports_Male_01.glb",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "referencias": [
+    "docs/referencias/personagens_elenco.jpg"
+   ],
+   "versao": 1,
+   "licenca": "MIT, (c) Microsoft (assets/LICENSE-Rocketbox.md)",
+   "status": "provisório"
+  },
+  {
+   "id": "ambiente/ceu-kloofendal",
+   "categoria": "iluminacao",
+   "nome": "Céu Kloofendal 48d Partly Cloudy",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/env/sky.jpg",
+    "assets/env/sky.hdr"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/agua",
+   "categoria": "textura",
+   "nome": "Ondas do mar",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/waternormals.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "repositório three.js (MIT)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/asphalt",
+   "categoria": "textura",
+   "nome": "Asfalto (asphalt_02)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/asphalt_c.jpg",
+    "assets/tex/asphalt_n.jpg",
+    "assets/tex/asphalt_r.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/sand",
+   "categoria": "textura",
+   "nome": "Areia (coast_sand_01)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/sand_c.jpg",
+    "assets/tex/sand_n.jpg",
+    "assets/tex/sand_r.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/brick",
+   "categoria": "textura",
+   "nome": "Tijolo aparente (red_brick_03)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/brick_c.jpg",
+    "assets/tex/brick_n.jpg",
+    "assets/tex/brick_r.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/bark",
+   "categoria": "textura",
+   "nome": "Casca de palmeira (palm_tree_bark)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/bark_c.jpg",
+    "assets/tex/bark_n.jpg",
+    "assets/tex/bark_r.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/plaster",
+   "categoria": "textura",
+   "nome": "Reboco (painted_plaster_wall)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/plaster_c.jpg",
+    "assets/tex/plaster_n.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/concrete",
+   "categoria": "textura",
+   "nome": "Concreto (concrete_wall_008)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/concrete_c.jpg",
+    "assets/tex/concrete_n.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/rock",
+   "categoria": "textura",
+   "nome": "Rocha (rock_face)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "assets/tex/rock_c.jpg",
+    "assets/tex/rock_n.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0, Poly Haven (dl.polyhaven.org)",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/pedra-portuguesa",
+   "categoria": "textura",
+   "nome": "Pedra portuguesa",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "gerada em src/textures.js"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "textura/pastilha",
+   "categoria": "textura",
+   "nome": "Pastilha",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": null,
+   "materiais": [],
+   "texturas": [
+    "gerada em src/textures.js"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "construcao/predio-zona-sul",
+   "categoria": "construcao",
+   "nome": "Prédio residencial (quadra piloto)",
+   "dimensoes_m": [
+    16,
+    30,
+    22
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/pilot.js",
+   "materiais": [
+    "pastilha",
+    "vidro",
+    "metal",
+    "concreto"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [
+    "docs/referencias/cidades_comercio.jpg"
+   ],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "relevo/morros",
+   "categoria": "relevo",
+   "nome": "Morros de granito com mata",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/world.js (mountain)",
+   "materiais": [
+    "rocha",
+    "folhas"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [
+    "docs/referencias/comunidades_paisagem_rj.jpg"
+   ],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "vegetacao/coqueiro",
+   "categoria": "vegetacao",
+   "nome": "Coqueiro",
+   "dimensoes_m": [
+    7,
+    9,
+    7
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/world.js",
+   "materiais": [
+    "casca",
+    "folha recortada"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "vegetacao/arvore-de-rua",
+   "categoria": "vegetacao",
+   "nome": "Árvore de rua",
+   "dimensoes_m": [
+    5,
+    6.5,
+    5
+   ],
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/world.js",
+   "materiais": [
+    "casca",
+    "folhas"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "aguarda aprovação"
+  },
+  {
+   "id": "veiculo/carro",
+   "categoria": "veiculo",
+   "nome": "Carros (6 carrocerias)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/actors.js",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "reprovado: formas simples"
+  },
+  {
+   "id": "veiculo/moto",
+   "categoria": "veiculo",
+   "nome": "Moto",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/actors.js",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "reprovado: formas simples"
+  },
+  {
+   "id": "veiculo/onibus",
+   "categoria": "veiculo",
+   "nome": "Ônibus",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/actors.js",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "reprovado: formas simples"
+  },
+  {
+   "id": "veiculo/viatura",
+   "categoria": "veiculo",
+   "nome": "Viatura",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/actors.js",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [
+    "docs/referencias/viaturas_policia_civil.jpg"
+   ],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "reprovado: formas simples"
+  },
+  {
+   "id": "veiculo/barco",
+   "categoria": "veiculo",
+   "nome": "Barco",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "src/actors.js",
+   "materiais": [],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "original do projeto",
+   "status": "reprovado: formas simples"
+  }
+ ]
+}

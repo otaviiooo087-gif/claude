@@ -4,7 +4,7 @@ import { spots } from './street.js';
 
 export const PIER = { x: -60, half: 2.6, end: 178 };
 
-export function buildBeach({ box, add, solid, rnd }) {
+export function buildBeach({ box, add, solid, rnd, mountain }) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const cyl = (r0, r1, h, c, x, y, z, n = 10) => add(new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z);
   const umbrella = (x, z, c1) => {
@@ -71,10 +71,10 @@ export function buildBeach({ box, add, solid, rnd }) {
   for (let z = 160; z <= PIER.end; z += 6) for (const s of [-1, 1]) cyl(0.18, 0.18, 2.2, '#5a4330', PIER.x + s * PIER.half, 0, z, 8);
   // morros gêmeos no fim da orla e ilhas no horizonte
   for (const [x, z, r, sy] of [[-440, 170, 55, 1.55], [-485, 100, 70, 1.15]]) {
-    add(new THREE.SphereGeometry(r, 24, 16).scale(1, sy, 1), '#4d5a48', x, -8, z);
+    mountain(x, z, r * 0.92, r * sy, -6);
   }
   for (const [x, z, r] of [[-140, 390, 26], [-95, 405, 16], [130, 380, 20]])
-    add(new THREE.SphereGeometry(r, 16, 10).scale(1.5, 0.55, 1), '#3f6b4a', x, -2, z);
+    mountain(x, z, r * 1.3, r * 0.55, -2);
 }
 
 // barcos ancorados que balançam e linhas de espuma que avançam na areia

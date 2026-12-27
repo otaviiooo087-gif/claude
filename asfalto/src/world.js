@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground } from './terrain.js';
 import { buildBeach, animatedSea } from './beach.js';
 import { makeMaterials, waterNormals } from './textures.js';
+import { buildPilot, PILOT } from './pilot.js';
 import { dressStreets, shopSigns, addStreetMeshes } from './street.js';
 
 export const ROAD = 14;
@@ -18,16 +19,17 @@ export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 
 const parts = {};
-function add(geo, color, x, y, z, tex = 'plain') {
+function add(geo, color, x, y, z, tex = 'plain', keepUV = false) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.translate(x, y, z);
-  const c = new THREE.Color(color), pos = g.attributes.position, nor = g.attributes.normal;
+  const c = new THREE.Color(color), pos = g.attributes.position, nor = g.attributes.normal, own = g.attributes.color;
   const col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    col.set([c.r, c.g, c.b], i * 3);
+    col.set(own ? [own.getX(i), own.getY(i), own.getZ(i)] : [c.r, c.g, c.b], i * 3);
     // projeta a textura pelo lado dominante da face, em metros
     const top = Math.abs(nor.getY(i)) > 0.6, side = Math.abs(nor.getX(i)) > Math.abs(nor.getZ(i));
     uv.set([top || !side ? pos.getX(i) : pos.getZ(i), top ? pos.getZ(i) : pos.getY(i)], i * 2);
+    if (keepUV) uv.set([g.attributes.uv.getX(i), g.attributes.uv.getY(i)], i * 2);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -43,6 +45,33 @@ function slope(x0, x1, z0, z1) {
   for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i) + cx, p.getZ(i) + cz) + 0.12);
   geo.computeVertexNormals();
   add(geo, '#a39383', cx, 0, cz, 'sand');
+}
+// morro de granito com mata nas encostas, no perfil dos morros cariocas
+function mountain(x, z, r, h, y = -4) {
+  const geo = new THREE.SphereGeometry(1, 72, 44, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = geo.attributes.position, seedA = rnd() * 9, seedB = rnd() * 9;
+  const bump = (a, t) => Math.sin(a * 3 + seedA + t * 5) * 0.5 + Math.sin(a * 7 - t * 11 + seedB) * 0.28 + Math.sin(a * 17 + t * 23) * 0.12;
+  for (let i = 0; i < p.count; i++) {
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i), a = Math.atan2(vz, vx), k = 1 + bump(a, vy) * 0.16 * (1 - vy * 0.7);
+    p.setXYZ(i, vx * r * k, Math.pow(vy, 1.15) * h * (1 + bump(a, vy * 2) * 0.05), vz * r * k);
+  }
+  geo.computeVertexNormals();
+  const n = geo.attributes.normal, col = new Float32Array(p.count * 3);
+  const rock = new THREE.Color('#77716a'), dark = new THREE.Color('#4f4b47'), green = new THREE.Color('#33492c'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i)), up = p.getY(i) / h, streak = bump(a * 2.3, up * 0.4);
+    c.copy(rock).lerp(dark, THREE.MathUtils.clamp(streak + 0.3, 0, 1));
+    c.lerp(green, THREE.MathUtils.smoothstep(n.getY(i) - up * 0.25 + bump(a * 1.7, up) * 0.25 + (up > 0.9 ? 0.3 : 0), 0.18, 0.42));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  add(geo, '#ffffff', x, y, z, 'rock');
+  for (let i = 0; i < r * 9; i++) {                       // copas das árvores na base e no topo
+    const a = rnd() * Math.PI * 2, t = rnd() < 0.85 ? rnd() * 0.42 : 0.93 + rnd() * 0.07;
+    const rr = r * Math.sqrt(1 - Math.min(1, t * t)) * (1 + bump(a, t) * 0.16 * (1 - t * 0.7)) + 0.5, s = 5 + rnd() * 5;
+    const card = new THREE.PlaneGeometry(s, s).rotateX((rnd() - 0.5) * 0.9).rotateY(Math.PI / 2 - a + (rnd() - 0.5));
+    add(card, '#b9c9a8', x + Math.cos(a) * rr, y + Math.pow(t, 1.15) * h + 1.5, z + Math.sin(a) * rr, 'leaves', true);
+  }
 }
 function solid(x, z, w, d) { solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
 
@@ -95,22 +124,43 @@ function building(x, z, w, h, d, color, tex) {
 }
 
 function tree(x, z, palm) {
-  if (palm) {
-    for (let i = 0; i < 6; i++)
-      add(new THREE.CylinderGeometry(0.24 - i * 0.015, 0.28 - i * 0.015, 1.25, 8), i % 2 ? '#8d6b45' : '#7d5e3c',
-        x + i * i * 0.025, 0.6 + i * 1.2, z);
-    for (let i = 0; i < 9; i++) {
-      const leaf = new THREE.ConeGeometry(0.6, 4.2, 4).scale(1, 1, 0.12).rotateZ(-Math.PI / 2).translate(2, 0, 0)
-        .rotateZ(-0.15 - (i % 3) * 0.18).rotateY((i * Math.PI * 2) / 9);
-      add(leaf, i % 2 ? '#2f8f4e' : '#3da35d', x + 0.62, 7.4, z);
+  if (palm) {                                        // coqueiro: tronco curvo anelado e folhas recortadas
+    const lean = (rnd() - 0.5) * 1.6, h = 7 + rnd() * 2.2;
+    const at = (t) => new THREE.Vector3(lean * t * t, h * t, 0);
+    for (let i = 0; i < 14; i++) {
+      const a = at(i / 14), b = at((i + 1) / 14), r = 0.24 - i * 0.008;
+      const seg = new THREE.CylinderGeometry(r - 0.015, r + 0.02, a.distanceTo(b) + 0.02, 10, 1, true);
+      seg.rotateZ(-Math.atan2(b.x - a.x, b.y - a.y));
+      add(seg, '#9a8a72', x + (a.x + b.x) / 2, (a.y + b.y) / 2, z, 'bark');
     }
-  } else {
-    add(new THREE.CylinderGeometry(0.22, 0.35, 3, 8), '#6b4f35', x, 1.5, z);
-    for (const [dx, dy, dz, r] of [[0, 4.2, 0, 1.9], [1.1, 3.5, 0.4, 1.3], [-1, 3.6, -0.5, 1.4], [0.2, 5.3, -0.2, 1.2]])
-      add(new THREE.IcosahedronGeometry(r, 1), pick(['#3f7d46', '#4f8f4a', '#356b3c']), x + dx, dy, z + dz);
-  }
-  solid(x, z, 0.6, 0.6);
-}
+    const top = at(1), turn = rnd() * 6.3;
+    for (let i = 0; i < 13; i++) {
+      const len = 3.4 + rnd() * 1.2, rise = 1.1 - (i % 3) * 0.55 + rnd() * 0.3;
+      const leaf = new THREE.PlaneGeometry(len, 1.5, 10, 2);
+      const p = leaf.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        const u = p.getX(k) / len + 0.5, side = Math.abs(p.getY(k)) / 0.75;
+        p.setXYZ(k, u * len, rise * len * 0.5 * u - 1.9 * u * u - side * side * 0.35, p.getY(k));
+      }
+      leaf.computeVertexNormals();
+      leaf.rotateY(turn + (i * Math.PI * 2) / 13);
+      add(leaf, i % 4 === 3 ? '#d9c98a' : '#ffffff', x + top.x, h, z, 'frond', true);
+    }
+    for (let i = 0; i < 4; i++)
+      add(new THREE.SphereGeometry(0.17, 10, 8), '#7d8a3a', x + top.x + Math.cos(i * 1.6) * 0.3, h - 0.35, z + Math.sin(i * 1.6) * 0.3);
+  } else {                                           // árvore de rua: galhos e centenas de folhas
+    add(new THREE.CylinderGeometry(0.17, 0.3, 3, 10), '#8a7358', x, 1.5, z, 'bark');
+    for (const [dx, dy, dz] of [[0.9, 3.6, 0.3], [-0.8, 3.7, -0.4], [0.1, 4, -0.8]]) {
+      const branch = new THREE.CylinderGeometry(0.06, 0.13, 1.7, 7).rotateZ(-dx * 0.6).rotateX(dz * 0.6);
+      add(branch, '#8a7358', x + dx / 2, dy - 0.4, z + dz / 2, 'bark');
+    }
+    const tint = pick(['#ffffff', '#e4f0c8', '#cfe6c0']);
+    for (let i = 0; i < 46; i++) {
+      const a = rnd() * 6.3, v = rnd() * 2 - 1, d = Math.sqrt(1 - v * v) * (0.5 + rnd() * 1.7);
+      const card = new THREE.PlaneGeometry(1.5, 1.5).rotateX((rnd() - 0.5) * 2.2).rotateY(rnd() * 6.3);
+      add(card, tint, x + Math.cos(a) * d, 4.6 + v * 1.3, z + Math.sin(a) * d, 'leaves', true);
+    }
+  }}
 
 // poste de luz
 function lamp(x, z) {
@@ -181,6 +231,7 @@ function buildRio() {
       for (const s of [-1, 1]) box(x + s * (w / 2 - 6), z, 0.4, 3, 9, '#fff', 0.2);
       return;
     }
+    if (x === PILOT.x && z === PILOT.z) return buildPilot({ box, add, solid, rnd, tree });
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 6, 6 + rnd() * (j === 2 ? 22 : 10), d / 2 - 6,
         pick(['#f2c14e', '#e07a5f', '#81b29a', '#f4f1de', '#7fb7d9', '#d98cb3']), 'home');
@@ -193,19 +244,19 @@ function buildRio() {
   }
   box(-75, 147, 570, 0.15, 44, '#ecd59f', 0, 'sand');
   box(-75, 167, 570, 0.155, 4, '#c2a878', 0, 'sand');                 // areia molhada
-  buildBeach({ box, add, solid, rnd });
+  buildBeach({ box, add, solid, rnd, mountain });
   for (let x = -324; x <= 170; x += 22) tree(x, 128, true);
   // morros com casinhas e o rochedo na baía
   favela(-290, -90, -222, -136);
   for (const [x, z, r, h] of [[-190, -330, 100, 90], [-30, -300, 100, 105], [110, -250, 75, 62], [-430, -40, 80, 85], [-360, -290, 90, 90]]) {
-    add(new THREE.ConeGeometry(r, h, 9), '#3c7a47', x, h / 2, z, 'grass');
+    mountain(x, z, r, h, -2);
     for (let k = 0; k < 70; k++) {
       const a = rnd() * Math.PI * 2, t = rnd() * 0.45, rr = r * (1 - t);
       box(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 4, 3.5, 4,
         pick(['#e76f51', '#f4a261', '#e9c46a', '#8ecae6', '#ffffff']), h * t);
     }
   }
-  add(new THREE.SphereGeometry(34, 32, 24).scale(1, 1.9, 1), '#9a8c7c', 235, 0, 240);
+  mountain(235, 240, 36, 66, -3);
 }
 
 function buildHighway() {
@@ -387,7 +438,7 @@ export function buildWorld(scene) {
     scene.add(mesh);
   }
   const normals = waterNormals();
-  normals.repeat.set(60, 16);
+  normals.repeat.set(40, 11);
   // um avião que decola e pousa em cada ciclo
   const jet = new THREE.Group();
   for (const p of plane('#2266cc')) {
@@ -398,7 +449,7 @@ export function buildWorld(scene) {
   const tide = animatedSea(scene);
   let flight = 0;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 260).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: '#0e6b86', roughness: 0.12, metalness: 0.35, normalMap: normals }));
+    new THREE.MeshStandardMaterial({ color: '#0b4352', roughness: 0.34, metalness: 0.08, normalMap: normals, normalScale: new THREE.Vector2(0.55, 0.55) }));
   sea.position.set(-100, 0.02, 298);
   scene.add(sea);
   return (dt) => {

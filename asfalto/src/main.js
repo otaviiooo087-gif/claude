@@ -7,6 +7,7 @@ import { spots, bumps } from './street.js';
 import { SHOP_ITEMS } from './shops.js';
 import { ground } from './terrain.js';
 import { loadSkins, updateSkins } from './skins.js';
+import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
 import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
@@ -17,7 +18,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 document.body.prepend(renderer.domElement);
 const mobile = matchMedia('(pointer: coarse)').matches;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -25,21 +26,21 @@ const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 900);
 const resize = () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  post?.resize(innerWidth, innerHeight);
 };
+var post = null;
 addEventListener('resize', resize); resize();
 
-const HAZE_RIO = new THREE.Color('#b9d3ea'), HAZE_SP = new THREE.Color('#8b939d');
+const HAZE_RIO = new THREE.Color('#a9c2dd'), HAZE_SP = new THREE.Color('#8b939d');
 scene.fog = new THREE.Fog(HAZE_RIO.getHex(), 110, 640);
 const sky = makeSky();
 scene.add(sky.mesh);
 // reflexos: uma foto do próprio céu
-const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene();
-skyScene.add(makeSky().mesh);
-scene.environment = pmrem.fromScene(skyScene, 0.02, 1, 800).texture;
-scene.environmentIntensity = 0.55;
-const hemi = new THREE.HemisphereLight('#cfe4ff', '#6b6250', 0.9);
+scene.environment = environment(renderer);
+scene.environmentIntensity = 0.75;
+const hemi = new THREE.HemisphereLight('#cfe4ff', '#8a7a62', 0.45);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight('#ffe8c2', 2.6);
+const sun = new THREE.DirectionalLight('#ffe3b8', 3.1);
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 });
@@ -532,8 +533,8 @@ function updateWeather(dt, pos) {
   scene.fog.color.lerpColors(HAZE_RIO, HAZE_SP, k);
   sky.uniforms.overcast.value = k;
   sky.mesh.position.copy(camera.position);
-  sun.intensity = 2.6 - 1.8 * k;
-  scene.environmentIntensity = 0.55 - 0.15 * k;
+  sun.intensity = 3.1 - 2.2 * k;
+  scene.environmentIntensity = 0.75 - 0.2 * k;
   // a sombra acompanha o jogador
   sun.target.position.set(pos.x, 0, pos.z);
   sun.position.copy(SUN_DIR).multiplyScalar(150).add(sun.target.position);
@@ -583,16 +584,20 @@ function drawMap(map, pos, center, s) {
 // se o aparelho não der conta, desliga as sombras e reduz a resolução
 let slowTime = 0, slowFrames = 0, lowQuality = false;
 function autoQuality(elapsed) {
-  if (lowQuality || !started) return;
+  if (lowQuality || !started || location.hash === '#alta') return;
   slowTime += elapsed; slowFrames++;
   if (slowTime < 4) return;
   if (slowTime / slowFrames > 0.04) {
     lowQuality = true;
-    sun.castShadow = false;
+    sun.castShadow = !!post;
+    post = null;
     renderer.setPixelRatio(1); resize();
   }
   slowTime = slowFrames = 0;
 }
+
+// oclusão de ambiente, brilho e suavização só onde o aparelho aguenta
+if (!mobile || location.hash === '#alta') { post = pipeline(renderer, scene, camera); post.resize(innerWidth, innerHeight); }
 
 let last = performance.now();
 function frame(now) {
@@ -625,7 +630,7 @@ function frame(now) {
   updateAudio(player.car?.v || 0, !!player.car, cops.some((c) => c.pos.distanceTo(pos) < 90), pos.x, pos.z);
   drawMap(mini, pos, pos, 0.6);
   if (document.body.classList.contains('bigmap')) drawMap(big, pos, { x: 440, z: 20 }, 0.56);
-  renderer.render(scene, camera);
+  if (post) post.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 // mantém o progresso entre visitas e atualizações da página
