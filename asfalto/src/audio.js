@@ -74,7 +74,7 @@ export function updateAudio(speed, driving, police, x = 0, z = 0) {
   }
 }
 // 0 pistola, 1 submetralhadora, 2 escopeta, 3 fuzil
-const GUNS = [[0.9, 150, 3200, 0.22], [0.6, 180, 4200, 0.12], [1.3, 90, 1800, 0.45], [1.1, 120, 2600, 0.3]];
+const GUNS = [[0.9, 150, 3200, 0.22], [0.6, 180, 4200, 0.12], [1.3, 90, 1800, 0.45], [1.1, 120, 2600, 0.3], [1.15, 130, 2600, 0.3], [1.5, 80, 2000, 0.6], [1.2, 100, 2200, 0.22]];
 let lastShot = 0;
 export function shotSound(kind = 0, vol = 1) {
   if (!ctx || ctx.currentTime - lastShot < 0.05) return;

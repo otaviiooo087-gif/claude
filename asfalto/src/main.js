@@ -17,6 +17,8 @@ import { buildBeyond, AIRPORTS } from './alem.js';
 import { buildStreets, mustStop } from './ruas.js';
 import { buildPublic } from './predios.js';
 import { createEvents } from './eventos.js';
+import { STYLE_NAMES } from './carros.js';
+import { createCockpit } from './painel.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -190,6 +192,7 @@ const crime = createCrime({
     save: () => save(), die: () => knockout(), shot: () => hand.kick(),
     dirtyMoney: () => city.state.dirty,
     patrols: () => cops,
+    ray: () => pointerRay(),
     launder: (lot, rate) => { city.state.dirty -= lot; money += Math.round(lot * rate); crime.gain(Math.round(lot / 100)); save(); },
     hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Quadro de serviços (cargas e alvos)', () => setTimeout(empire.board)]],
   },
@@ -417,7 +420,7 @@ function showMenu([title, options]) {
 function airportMenu() {
   const p = player.mesh.position;
   const hall = publics.findIndex((b) => b.kind === 'aero' && b.inside(p.x, p.z));
-  const at = hall >= 0 ? (publics[hall].x > 1000 ? 1 : 0) : AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 6);
+  const at = hall >= 0 ? publics[hall].airport : AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 9);
   if (player.car || at < 0) return null;
   const from = AIRPORTS[at];
   const flights = AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).map(([to, i]) => {
@@ -431,6 +434,7 @@ function airportMenu() {
     if (money < JET.legal) return say('Dinheiro insuficiente', 1.5);
     money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
   }]);
+  else flights.unshift(['✈ Pilotar o jatinho da Família daqui', () => { closeMenu(); flyFrom(from); }]);
   return [`Aeroporto · ${from.name}`, flights];
 }
 // ---------- patente alta: motorista leva aonde mandar ----------
@@ -474,6 +478,11 @@ function driveChauffeur(dt) {
   c.pos.x += (dx / gap) * step; c.pos.z += (dz / gap) * step;
   c.mesh.rotation.y = c.h; player.mesh.position.copy(c.pos); player.h = c.h;
 }
+// carros esperando nos aeroportos e nas outras cidades
+[[2130, 135], [2142, 135], [2962, 285], [2990, 355], [3040, 355], [1100, 89], [1180, 89], [1166, -36], [3660, 109], [3760, 109],
+ [4642, 140], [4560, 44], [4600, -16], [4160, 116], [4260, 116], [4195, 180], [3650, 172]].forEach(([x, z], i) => {
+  parked.push(new Vehicle(scene, 'car', x, z, Math.PI / 2, paints[i % paints.length], STYLE_NAMES[(i * 3) % STYLE_NAMES.length]));
+});
 const events = createEvents({ scene, player, say, api: {
   nodes: () => nodes, pay: (n) => (money += n), gain: (n) => crime.gain(n), respect: () => crime.state.respect,
   spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n), boom: () => shotSound(2, 0.25),
@@ -520,6 +529,13 @@ function invadeMenu() {
     empire.setWaypoint({ x: t.x, z: t.z, label: t.name });
     say(`Invasão de ${t.name}: ${n} capanga(s) com você. Siga a rota ou chame o motorista`, 4);
   }])]);
+}
+// o jatinho do jogador é levado até a pista do aeroporto em que ele está
+function flyFrom(a) {
+  jet.park(a.x0 + 24, a.z, Math.PI / 2);
+  player.mesh.position.set(a.x0 + 24, 0, a.z - 4.5);
+  enterExit();
+  say(`Jatinho na pista de ${a.name}: segure W para acelerar e Espaço para subir`, 4);
 }
 function shopEffect(fx, spot) {
   const s = crime.state;
@@ -586,6 +602,7 @@ const empire = createEmpire({
     money: () => money, pay: (n) => (money += n), save: () => save(), rank: () => crime.rank(), gain: (n) => crime.gain(n),
     dirty: (n) => (city.state.dirty += n), dirtyMoney: () => city.state.dirty, owned: () => crime.state.owned,
     wanted: () => wanted, addWanted: (n) => addWanted(n), spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n),
+    landed: () => player.car?.kind === 'plane' && player.car.alt < 0.5,
     outfit: (o) => setOutfit(o), decline: () => startMission(MISSIONS.length), free: () => !impacts.fallen && !trip && !openAt,
     deliver: (v) => {
       const at = player.mesh.position, c = new Vehicle(scene, v.kind, at.x + 4, at.z, player.h, v.color, v.style);
@@ -936,17 +953,34 @@ function setGlass(clear) {
   if (clear === glassClear) return;
   glassClear = clear; glass().opacity = clear ? 0.1 : 0.62;
 }
+// o ponteiro do mouse manda na mira
+let mouse = null;
+const caster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerdown', (e) => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+function pointerRay() {
+  if (!mouse) return null;
+  caster.setFromCamera(ndc.set((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2), camera);
+  return caster.ray;
+}
 // mira na tela quando anda armado
 const aimPoint = new THREE.Vector3();
 function updateAim() {
   const el = $('aim'), t = started && !trip && !impacts.fallen && !openAt ? crime.aim() : null;
-  if (t) aimPoint.set(t.x, t.y, t.z).project(camera);
-  const show = t && aimPoint.z < 1;
+  if (t && !t.mouse) aimPoint.set(t.x, t.y, t.z).project(camera);
+  const show = t && (t.mouse || aimPoint.z < 1);
+  renderer.domElement.style.cursor = show && t.mouse ? 'none' : '';
   el.style.display = show ? 'block' : 'none';
   if (!show) return;
-  el.style.transform = `translate(${((aimPoint.x + 1) / 2) * innerWidth}px,${((1 - aimPoint.y) / 2) * innerHeight}px)`;
+  el.style.transform = t.mouse ? `translate(${mouse.x}px,${mouse.y}px)` : `translate(${((aimPoint.x + 1) / 2) * innerWidth}px,${((1 - aimPoint.y) / 2) * innerHeight}px)`;
+  // em primeira pessoa, levar o mouse para a beirada vira o corpo
+  if (t.mouse && firstPerson && !player.car) {
+    const k = (mouse.x / innerWidth) * 2 - 1;
+    if (Math.abs(k) > 0.45) player.h -= Math.sign(k) * (Math.abs(k) - 0.45) * 0.07;
+  }
   el.classList.toggle('locked', t.locked);
 }
+const cockpit = createCockpit();
 function updateCamera(dt) {
   if (trip) return tripCamera();
   const c = player.car, pos = c ? c.pos : player.mesh.position, h = c ? c.h : player.h;
@@ -958,6 +992,7 @@ function updateCamera(dt) {
   if (plane) { c.mesh.userData.inside.visible = inside; c.mesh.userData.visor.visible = !inside; }
   setGlass(inside && !!c?.me);
   hand.update(dt, inside && !c ? crime.state.weapon : -1);
+  cockpit.update(dt, inside && c?.me ? c : null, homes.clock());
   const near = inside ? 0.05 : 0.5;
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   if (inside) {
@@ -1208,10 +1243,14 @@ function frame(now) {
     updateGauge(dt);
     moneyToast();
     updateStreet(pos);
+    if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
+      const got = empire.promote(crime.rank());
+      if (got) { const n = crime.reinforce(); say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
+    }
     $('place').textContent = placeName(pos.x, pos.z);
     $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
-  streets(dt);
+  streets(dt, duskWanted);
   for (const b of publics) { const inside = b.inside(pos.x, pos.z); b.roof.visible = b.plate.visible = !inside; b.group.visible = Math.hypot(pos.x - b.x, pos.z - b.z) < 260; }
   updateSkins(dt, pos, mobile || lowQuality ? 14 : 30);
   updateCamera(dt);

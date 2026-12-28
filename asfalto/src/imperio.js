@@ -18,11 +18,13 @@ export const FLEET = [
   { name: 'Moto preta da Família', rank: 1, price: 1800, kind: 'moto', color: '#0d0e10' },
   { name: 'Sedã de vidro escuro', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
   { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
-  { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#7a0d14' },
+  { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#0b0c0e' },
   { name: 'Serrano preto blindado', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
   { name: 'Imperial, o sedã do Capo', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
+// o que cada patente entrega de graça (índices de FLEET)
+const PERKS = { 2: { car: 1 }, 3: { car: 4 }, 4: { car: 5, jet: true }, 5: { car: 3 } };
 
 // serviços do chefe: cada etapa é um ponto do mapa
 const JOBS = [
@@ -37,11 +39,14 @@ const JOBS = [
   { min: 2, title: 'Carregamento para a Bolívia', call: 'O sócio boliviano espera em Santa Rosa. Estrada ou avião, você escolhe. A fronteira costuma dar problema.', steps: [['Carregue no cais de Santos', 3175, 360], ['Passe pela fronteira', 3950, 40], ['Entregue na praça de Santa Rosa', 4620, 75]], dirty: 22000, respect: 600 },
   { min: 2, title: 'Volta da Bolívia', call: 'Busca o pagamento em Santa Rosa e traz para São Paulo.', steps: [['Receba na praça de Santa Rosa', 4620, 75], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 18000, respect: 500 },
   { min: 3, title: 'Alvo: o chefe do cais', call: 'O Bigode manda no porto e não quer pagar. Tira ele do caminho.', steps: [['Elimine o Bigode e os homens dele', 3330, 360, 6]], dirty: 16000, respect: 700 },
+  { min: 3, air: true, title: 'Voo: carga para a Bolívia', call: 'Pega o jatinho da Família e desce a carga em Santa Rosa. Sem estrada, sem fronteira.', steps: [['Pouse o jatinho na pista da Bolívia', 4660, 160, 0, 'aviao']], dirty: 30000, respect: 800 },
+  { min: 3, air: true, title: 'Voo: maleta para o Paraguai', call: 'O pessoal de Ciudad Guaraní espera a maleta. Vai voando.', steps: [['Pouse o jatinho na pista do Paraguai', 4170, 196, 0, 'aviao'], ['Volte e pouse no Rio', 310, 105, 0, 'aviao']], dirty: 34000, respect: 900 },
+  { min: 3, air: true, title: 'Voo: pagamento em Campo Grande', call: 'Busca o dinheiro em Campo Grande e traz para Santos.', steps: [['Pouse o jatinho em Campo Grande', 3675, 190, 0, 'aviao'], ['Entregue: pouse em Santos', 2980, 300, 0, 'aviao']], dirty: 26000, respect: 750 },
   { min: 3, title: 'Negócio em São Paulo', call: 'O pessoal de São Paulo quer conversar. Leva a mala até lá.', steps: [['Pegue a mala na sede', -37, 40], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 15000, respect: 500 },
 ];
 
 export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, nodes, api }) {
-  const s = { outfit: 0, outfits: [0], fleet: [], jet: false, done: 0, family: null };      // family: null, 'sim' ou 'nao'
+  const s = { outfit: 0, outfits: [0], fleet: [], jet: false, done: 0, family: null, perk: 0 };      // family: null, 'sim' ou 'nao'
   let waypoint = null;
   let job = null, ringing = 0, next = 45, offer = null, route = [], routeTimer = 0;
 
@@ -106,7 +111,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
   }
 
   function pickJob() {
-    const r = api.rank(), list = JOBS.filter((j) => j.min <= r);
+    const r = api.rank(), list = JOBS.filter((j) => j.min <= r && !j.air);
     return list[(s.done + Math.floor(Math.random() * 2)) % list.length];
   }
   function answer() {
@@ -169,10 +174,23 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
 
   return {
     state: s, answer, goods, wardrobe, path,
+    // entrega o que a patente atual dá e ainda não foi entregue; devolve a lista do que veio
+    promote(rank) {
+      if (s.family !== 'sim' || rank <= s.perk || rank < 2) return null;
+      let car = null; const got = [];
+      for (let r = Math.max(2, s.perk + 1); r <= rank; r++) {
+        const p = PERKS[r];
+        if (!s.fleet.includes(p.car)) { s.fleet.push(p.car); got.push(FLEET[p.car].name); }
+        car = FLEET[p.car];
+        if (p.jet && !s.jet) { s.jet = true; got.push('jatinho da Família'); }
+      }
+      s.perk = rank; api.deliver(car); api.save();
+      return got;
+    },
     board() {
       if (s.family !== 'sim') return invite();
       if (job) return say(`Você já está no serviço: ${job.data.title}`, 2);
-      const r = api.rank(), list = JOBS.filter((j) => j.min <= r).reverse().slice(0, 9);
+      const r = api.rank(), list = JOBS.filter((j) => j.min <= r && (!j.air || s.jet)).reverse().slice(0, 12);
       showMenu(['Serviços da Montenegro', list.map((j) => [`${j.title} — R$ ${j.dirty} sujo`, () => { job = { data: j, i: 0 }; closeMenu(); step(); }])]);
     },
     setWaypoint(p) { waypoint = p; routeTimer = 0; if (!p) { route = []; arrows.count = 0; beam.visible = false; } },
@@ -199,6 +217,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
       let done = false;
       if (st.length === 1) done = api.wanted() === 0;
       else if (job.group) done = job.group.every((f) => f.dead);
+      else if (st[4] === 'aviao') done = api.landed() && Math.hypot(pos.x - st[1], pos.z - st[2]) < 110;
       else done = Math.hypot(pos.x - st[1], pos.z - st[2]) < 6;
       if (done) {
         beep(700);
@@ -214,7 +233,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     },
     data: () => ({ ...s }),
     restore(d = {}) {
-      Object.assign(s, { outfit: d.outfit || 0, outfits: d.outfits || [0], fleet: d.fleet || [], jet: !!d.jet, done: d.done || 0, family: d.family || (d.done ? 'sim' : null) });
+      Object.assign(s, { outfit: d.outfit || 0, outfits: d.outfits || [0], fleet: d.fleet || [], jet: !!d.jet, done: d.done || 0, perk: d.perk || 0, family: d.family || (d.done ? 'sim' : null) });
       waypoint = null;
       job = null; ringing = 0; next = 45; beam.visible = false; arrows.count = 0; route = [];
       api.outfit(OUTFITS[s.outfit]);

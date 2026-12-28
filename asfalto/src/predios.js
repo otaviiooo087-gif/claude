@@ -1,6 +1,7 @@
 // Prédios públicos em que se entra: delegacias e saguões de aeroporto.
 import * as THREE from 'three';
 import { batch, block, mat, sign } from './imoveis.js';
+import { AIRPORTS } from './alem.js';
 
 export function buildPublic(scene) {
   const list = [];
@@ -43,6 +44,15 @@ export function buildPublic(scene) {
   shell('policia', '1ª DELEGACIA · RIO', 190, -124, 16, 11, 1, '#dfe4ea', '#1f3a5f');
   shell('policia', 'DELEGACIA · SÃO PAULO', 2882, -84, 16, 11, 1, '#d9d9d4', '#2b3440');
   shell('aero', 'SAGUÃO · AEROPORTO DO RIO', 355, 34, 24, 13, -1, '#eceff2', '#2f6f9f');
+  list.at(-1).airport = 0;
   shell('aero', 'SAGUÃO · AEROPORTO DE SP', 2826, 34, 24, 13, -1, '#eceff2', '#8f2a3a');
+  list.at(-1).airport = 1;
+  const trims = ['#2f7d4f', '#1f4e79', '#b3542f', '#7a3f7a', '#8a6d1f'];
+  AIRPORTS.forEach((a, i) => {
+    if (i < 2) return;
+    const [bx, bz] = a.board;
+    shell('aero', `SAGUÃO · ${a.name.toUpperCase()}`, bx + 27, bz, 24, 13, -1, '#e8eaed', trims[(i - 2) % trims.length]);
+    list.at(-1).airport = i;
+  });
   return list;
 }

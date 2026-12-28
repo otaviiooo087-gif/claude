@@ -12,6 +12,9 @@ export const WEAPONS = [
   { name: 'Submetralhadora', price: 3500, rank: 2, ammo: 150, dmg: 18, rate: 0.1, range: 35, shots: 1 },
   { name: 'Escopeta', price: 2500, rank: 1, ammo: 30, dmg: 22, rate: 0.8, range: 18, shots: 6 },
   { name: 'Fuzil', price: 8000, rank: 3, ammo: 120, dmg: 40, rate: 0.15, range: 55, shots: 1 },
+  { name: 'Revólver', price: 600, ammo: 36, dmg: 55, rate: 0.7, range: 32, shots: 1 },
+  { name: 'Rifle de precisão', price: 12000, rank: 4, ammo: 25, dmg: 140, rate: 1.4, range: 95, shots: 1 },
+  { name: 'Metralhadora pesada', price: 20000, rank: 5, ammo: 250, dmg: 36, rate: 0.08, range: 55, shots: 1 },
 ];
 export const RANKS = [
   { name: 'Entregador', at: 0, crew: 0 }, { name: 'Soldado', at: 200, crew: 1 }, { name: 'Capitão', at: 800, crew: 2 },
@@ -138,11 +141,32 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     }
     return best;
   }
+  // com mouse, vale para onde o ponteiro está apontando: o alvo sob ele e a direção até lá
+  const spot = new THREE.Vector3(), chest = new THREE.Vector3(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function pointed(w, from, ray) {
+    let best = null, near = Infinity;
+    for (const p of [...foes, ...people]) {
+      if (p.dead) continue;
+      chest.copy(p.mesh.position); chest.y += 1.15;
+      const off = ray.distanceToPoint(chest), far = Math.hypot(p.mesh.position.x - from.x, p.mesh.position.z - from.z);
+      const along = ray.origin.distanceTo(chest);
+      if (off < (p.type ? 0.95 : 0.6) && far < w.range && along < near && clear(from, p.mesh.position)) { near = along; best = p; }
+    }
+    if (best) spot.copy(best.mesh.position);
+    else {
+      flat.constant = -(from.y + 1.2);
+      if (!ray.intersectPlane(flat, spot) || spot.distanceTo(from) > w.range) ray.at(w.range * 0.7, spot);
+    }
+    return { best, h: Math.atan2(spot.x - from.x, spot.z - from.z), x: spot.x, z: spot.z };
+  }
   // onde desenhar a mira: no alvo travado ou à frente
   function aim() {
     const w = WEAPONS[s.weapon];
-    if (!w || player.car) return null;
-    const from = player.mesh.position, h = player.h, best = pick(w, from, h);
+    if (!w) return null;
+    const from = player.mesh.position, ray = api.ray?.();
+    if (ray) return { mouse: true, locked: !!pointed(w, from, ray).best?.type };
+    if (player.car) return null;
+    const h = player.h, best = pick(w, from, h);
     if (best) return { x: best.mesh.position.x, y: best.mesh.position.y + 1.3, z: best.mesh.position.z, locked: true };
     const x = from.x + Math.sin(h) * 16, z = from.z + Math.cos(h) * 16;
     return { x, y: ground(x, z) + 1.35, z, locked: false };
@@ -153,15 +177,18 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (!w || cooldown > 0 || player.car?.kind === 'police') return;
     if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
     s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.();
-    const from = player.mesh.position, h = player.car ? player.car.h : player.h;
-    const best = pick(w, from, h);
+    const from = player.mesh.position;
+    let h = player.car ? player.car.h : player.h;
+    const ray = api.ray?.(), m = ray ? pointed(w, from, ray) : null;
+    if (m) { h = m.h; if (!player.car) { player.h = h; player.mesh.rotation.y = h; } }
+    const best = m ? m.best : pick(w, from, h);
     if (best) {
       const t = best.mesh.position, d = Math.hypot(t.x - from.x, t.z - from.z);
       if (!player.car) { player.h = Math.atan2(t.x - from.x, t.z - from.z); player.mesh.rotation.y = player.h; }
       tracer(from, t.x, t.z);
       if (Math.random() < 1 - (d / w.range) * 0.3) hurt(best, w.dmg * (w.shots > 1 ? w.shots * (1 - d / w.range) + 1 : 1));
     } else {
-      fx.miss(from.x + Math.sin(h) * Math.min(w.range, 22), from.z + Math.cos(h) * Math.min(w.range, 22));
+      fx.miss(m ? m.x : from.x + Math.sin(h) * Math.min(w.range, 22), m ? m.z : from.z + Math.cos(h) * Math.min(w.range, 22));
       for (let i = 0; i < w.shots; i++) {
         const a = h + (Math.random() - 0.5) * (w.shots > 1 ? 0.3 : 0.05);
         tracer(from, from.x + Math.sin(a) * w.range, from.z + Math.cos(a) * w.range);

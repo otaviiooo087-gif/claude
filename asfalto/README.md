@@ -50,3 +50,8 @@ Céu e texturas: [Poly Haven](https://polyhaven.com) (CC0). Oclusão de ambiente
 ## Celular (tecla P)
 Comandar capangas · Chamar o motorista · Invadir um território · Namoradas e contatos · Soltar fogos.
 Armado e a pé, a mira aparece na tela (vermelha quando travada num alvo); **F** ou clique atira.
+
+## Patentes, armas e mira
+A partir de Capitão a Família entrega carro preto e capangas; Subchefe recebe o jatinho. Há sete armas.
+No computador a mira segue o mouse (clique para atirar); em primeira pessoa, levar o mouse à beirada vira o corpo.
+Em qualquer aeroporto dá para pilotar o jatinho da Família.
