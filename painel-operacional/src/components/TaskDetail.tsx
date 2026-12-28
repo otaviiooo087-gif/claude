@@ -8,6 +8,7 @@ import { useConfiguracoes } from '@/lib/useConfiguracoes';
 import { calcularMinutosAteTarefa } from '@/lib/etaAutomatico';
 import NavButtons from './NavButtons';
 import ConfirmDialog from './ConfirmDialog';
+import DetergenteAviso from './DetergenteAviso';
 import PromptMinutosDialog from './PromptMinutosDialog';
 import CobrarTarefaModal from './CobrarTarefaModal';
 
@@ -88,6 +89,9 @@ export default function TaskDetail({
           <h1 className="text-2xl font-extrabold text-slate-50">{task.horario}</h1>
           <p className="mt-1 text-lg font-bold text-slate-100">{task.cliente}</p>
           {task.brinquedo && <p className="text-sm text-slate-300">{task.brinquedo}</p>}
+          <div className="mt-2">
+            <DetergenteAviso task={task} />
+          </div>
         </div>
 
         {task.valor !== undefined && (

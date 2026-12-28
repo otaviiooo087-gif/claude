@@ -34,6 +34,7 @@ export interface Task {
   ajudanteUid?: string;
   ajudanteNome?: string;
   cancelada?: boolean;
+  detergentes?: number; // quantidade de detergentes a deixar no local (futebol de sabão)
   arquivada?: boolean; // o operador arquivou: some da agenda dele (só local, o admin não é afetado)
 }
 
@@ -50,6 +51,7 @@ export const CAMPOS_CONTROLADOS_PELO_ADMIN = [
   'brinquedo',
   'valor',
   'observacoes',
+  'detergentes',
   'ajudanteUid',
   'ajudanteNome',
   'cancelada',

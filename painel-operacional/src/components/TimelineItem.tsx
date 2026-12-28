@@ -4,6 +4,7 @@ import { Task, TYPE_LABELS } from '@/lib/types';
 import { isAtrasada } from '@/lib/format';
 import { useAuth } from '@/lib/useAuth';
 import AtribuirOperadorBotao from './AtribuirOperadorBotao';
+import DetergenteAviso from './DetergenteAviso';
 
 interface Props {
   task: Task;
@@ -37,6 +38,7 @@ export default function TimelineItem({ task, onOpen }: Props) {
           </span>
           <span className={`block text-sm ${concluida ? 'text-slate-500' : 'text-slate-300'}`}>{task.cliente}</span>
           {task.brinquedo && <span className="block text-xs text-slate-500">{task.brinquedo}</span>}
+          <DetergenteAviso task={task} compacto />
         </span>
       </button>
       {profile?.role === 'admin' && <AtribuirOperadorBotao task={task} />}
