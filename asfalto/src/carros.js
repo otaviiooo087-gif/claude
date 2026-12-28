@@ -20,7 +20,7 @@ function add(g, geo, mat, x = 0, y = 0, z = 0) {
 }
 
 // ---------- medidas: [z, altura, meia largura]; z cresce para a frente ----------
-const MODELS = {
+export const MODELS = {
   sedan: { axles: [-1.45, 1.45], floor: 0.34,
     body: [[-2.3, 0.82, 0.84], [-2.18, 1.0, 0.95], [-1.5, 1.07, 1.02], [0, 1.04, 1.03], [1.05, 1.02, 1.02], [1.7, 0.93, 0.99], [2.15, 0.8, 0.92], [2.32, 0.62, 0.8]],
     cab: [[-1.7, 1.06], [-1.0, 1.55], [-0.45, 1.66], [0.15, 1.62], [1.15, 1.02]], roof: [-1.0, 0.2], pillars: [-0.3] },
@@ -47,6 +47,10 @@ const MODELS = {
   imperial: { axles: [-1.85, 1.9], floor: 0.36,
     body: [[-2.85, 0.86, 0.9], [-2.72, 1.1, 1.01], [-1.6, 1.16, 1.06], [0, 1.14, 1.07], [1.1, 1.16, 1.07], [2.5, 1.12, 1.03], [2.8, 1.08, 0.98], [2.86, 0.66, 0.92]],
     cab: [[-1.95, 1.14], [-1.45, 1.68], [-0.4, 1.76], [0.45, 1.72], [1.1, 1.14]], roof: [-1.45, 0.45], pillars: [-0.2] },
+  // a limusine do Chefão: mais comprida que o Imperial, detalhes dourados
+  soberano: { axles: [-2.25, 2.25], floor: 0.36,
+    body: [[-3.35, 0.86, 0.9], [-3.2, 1.12, 1.02], [-2, 1.18, 1.08], [0, 1.16, 1.09], [1.45, 1.18, 1.09], [3.0, 1.14, 1.05], [3.3, 1.1, 1.0], [3.37, 0.66, 0.93]],
+    cab: [[-2.4, 1.16], [-1.9, 1.74], [-0.4, 1.82], [0.85, 1.78], [1.5, 1.16]], roof: [-1.9, 0.85], pillars: [-0.9, 0.05] },
   // clássico arredondado de para-lamas saltados
   besouro: { axles: [-1.2, 1.22], floor: 0.4,
     body: [[-1.92, 0.6, 0.6], [-1.72, 0.88, 0.76], [-1.2, 1.04, 0.84], [0, 1.0, 0.83], [0.85, 1.0, 0.82], [1.4, 0.93, 0.76], [1.75, 0.76, 0.66], [1.94, 0.55, 0.5]],
@@ -222,12 +226,14 @@ export function buildCar(g, kind, style, color) {
     }
     add(g, rbox(wAt(z) * 1.55, 0.42, 0.9), black(), 0, R + 0.1, z);                    // fundo da caixa de roda
   }
-  if (name === 'imperial') {                                                        // grade alta cromada e friso lateral
-    add(g, rbox(0.84, 0.46, 0.08, 0.03), chrome(), 0, 0.86, front + 0.01);
+  if (name === 'imperial' || name === 'soberano') {                                 // grade alta e friso lateral
+    const king = name === 'soberano', trim = king ? paint('#c9a227') : chrome();
+    add(g, rbox(0.84, 0.46, 0.08, 0.03), trim, 0, 0.86, front + 0.01);
     for (let k = -5; k <= 5; k++) add(g, rbox(0.02, 0.38, 0.03, 0.006), black(), k * 0.07, 0.85, front + 0.055);
-    add(g, rbox(0.05, 0.14, 0.05, 0.02), chrome(), 0, 1.16, front - 0.05);
-    for (const s of [-1, 1]) add(g, rbox(0.02, 0.035, 4.6, 0.008), chrome(), s * 1.075, 0.93, 0);
-    add(g, rbox(1.7, 0.02, 1.5, 0.008), paint('#b9bec4'), 0, 1.172, 1.95);
+    add(g, rbox(0.05, 0.14, 0.05, 0.02), trim, 0, 1.16, front - 0.05);
+    for (const s of [-1, 1]) add(g, rbox(0.02, 0.035, king ? 5.6 : 4.6, 0.008), trim, s * (king ? 1.095 : 1.075), 0.93, 0);
+    add(g, rbox(1.7, 0.02, 1.5, 0.008), king ? trim : paint('#b9bec4'), 0, king ? 1.192 : 1.172, king ? 2.35 : 1.95);
+    if (king) for (const s of [-1, 1]) add(g, rbox(0.03, 0.22, 0.03, 0.008), trim, s * 0.95, 1.28, front - 0.25);
   }
   if (name === 'serrano') {                                                         // bagageiro e estribos
     for (const s of [-1, 1]) { add(g, rbox(0.06, 0.06, 2.6, 0.02), black(), s * 0.8, 2.17, -0.9); add(g, rbox(0.24, 0.07, 1.9, 0.02), black(), s * 1.13, 0.46, 0); }

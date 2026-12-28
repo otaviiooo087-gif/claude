@@ -10,7 +10,7 @@ import { loadSkins, updateSkins, setOutfit } from './skins.js';
 import { Plane, buildPlane } from './avioes.js';
 import { viewmodel } from './armas.js';
 import { glass } from './carros.js';
-import { createEmpire, JET } from './imperio.js';
+import { createEmpire, JET, rankCar } from './imperio.js';
 import { createHomes } from './imoveis.js';
 import { createMap } from './mapa.js';
 import { buildBeyond, AIRPORTS } from './alem.js';
@@ -390,7 +390,7 @@ function press(code) {
     else {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
-        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)],
+        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)],
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
     }
@@ -440,9 +440,9 @@ function airportMenu() {
   return [`Aeroporto · ${from.name}`, flights];
 }
 // ---------- patente alta: motorista leva aonde mandar ----------
-const PATENT = 3;                                            // Chefe de Área em diante
+const PATENT = 2;                                            // Capitão em diante
 let chauffeur = null;
-function driverMenu() {
+function driverMenu(car) {
   if (crime.rank() < PATENT) return say(`Motorista é para quem é ${RANKS[PATENT].name} ou mais`, 3);
   if (player.car || trip) return say('Desça do veículo para chamar o motorista', 2);
   const at = player.mesh.position;
@@ -450,22 +450,47 @@ function driverMenu() {
     .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z));
   const list = [...(empire.target() ? [['Destino do serviço', { x: empire.target()[1], z: empire.target()[2], label: 'destino do serviço' }]] : []),
     ...wanted_.filter((p, i) => wanted_.findIndex((q) => q.label === p.label) === i).map((p) => [p.label, p])];
-  showMenu(['Motorista · para onde, chefe?', list.map(([label, p]) => [`${label} · ${Math.round(Math.hypot(p.x - at.x, p.z - at.z))} m`, () => { closeMenu(); ride(p); }])]);
+  showMenu(['Motorista · para onde, chefe?', list.map(([label, p]) => [`${label} · ${Math.round(Math.hypot(p.x - at.x, p.z - at.z))} m`, () => { closeMenu(); ride(p, car); }])]);
 }
-function ride(to) {
+// ---------- o carro da Família: um só, o da patente ----------
+let familyCar = null;
+const isFamily = (c) => !!c && (c === familyCar || convoy.cars.includes(c));
+function adopt(c) {
+  convoy.take(c);
+  if (familyCar && familyCar !== c && familyCar !== player.car) { scene.remove(familyCar.mesh); const i = parked.indexOf(familyCar); if (i >= 0) parked.splice(i, 1); }
+  familyCar = c;
+  if (!parked.includes(c)) parked.push(c);
+}
+function callCar() {
+  const v = rankCar(crime.rank());
+  if (!v || empire.state.family !== 'sim') return say(`Carro da Família é para ${RANKS[2].name} ou mais`, 3);
+  if (player.car || trip) return say('Desça do veículo primeiro', 2);
   const at = player.mesh.position;
-  const car = new Vehicle(scene, 'car', at.x, at.z, player.h, '#0b0c0e', 'imperial');
-  parked.push(car);
+  const c = new Vehicle(scene, 'car', at.x + Math.cos(player.h) * 3.2, at.z - Math.sin(player.h) * 3.2, player.h, v.color, v.style);
+  collide(c.pos, 1.6); c.mesh.rotation.y = c.h; if (c.rider) c.rider.visible = true;
+  adopt(c); say(`${v.name} está do seu lado`, 2.5);
+}
+function carMenu(c) {
+  showMenu([c === familyCar ? 'Seu carro da Família' : 'Carro da escolta', [
+    ['Dirigir eu mesmo', () => { closeMenu(); adopt(c); drive(c); }],
+    ['Ir com o motorista', () => { closeMenu(); adopt(c); setTimeout(() => driverMenu(c)); }],
+  ]]);
+}
+function ride(to, car) {
+  const at = player.mesh.position;
+  if (!car) { callCar(); car = familyCar; if (!car) return; }
+  if (car.me) car.me.visible = false;
   const route = [...empire.path(at, to), { x: to.x, z: to.z }];
   player.car = player.last = car; player.mesh.visible = false;
   if (car.rider) car.rider.visible = true;
   chauffeur = { car, route, i: 1, to };
+  car.pos.y = 0;
   say(`Motorista: "Deixa comigo, chefe." (E para descer)`, 3);
 }
 function driveChauffeur(dt) {
   const c = chauffeur.car, next = chauffeur.route[chauffeur.i];
   if (player.car !== c) return (chauffeur = null);
-  if (!next) { c.v = 0; say(`Chegamos: ${chauffeur.to.label}`, 2.5); chauffeur = null; return; }
+  if (!next) { c.v = 0; say(`Chegamos: ${chauffeur.to.label}`, 2.5); chauffeur = null; if (c.me) { c.rider.visible = false; c.me.visible = true; } return; }
   // anda na faixa da direita, sem passar por cima do canteiro
   const prev = chauffeur.route[chauffeur.i - 1], sx = next.x - prev.x, sz = next.z - prev.z, len = Math.hypot(sx, sz) || 1;
   const lane = chauffeur.i < chauffeur.route.length - 1 ? ROAD / 4 : 0;
@@ -485,7 +510,7 @@ function driveChauffeur(dt) {
  [4642, 140], [4560, 44], [4600, -16], [4160, 116], [4260, 116], [4195, 180], [3650, 172]].forEach(([x, z], i) => {
   parked.push(new Vehicle(scene, 'car', x, z, Math.PI / 2, paints[i % paints.length], STYLE_NAMES[(i * 3) % STYLE_NAMES.length]));
 });
-const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0) } });
+const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), style: () => rankCar(crime.rank())?.style || 'sedan' } });
 const events = createEvents({ scene, player, say, api: {
   nodes: () => nodes, pay: (n) => (money += n), gain: (n) => crime.gain(n), respect: () => crime.state.respect,
   spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n), boom: () => shotSound(2, 0.25),
@@ -609,7 +634,7 @@ const empire = createEmpire({
     outfit: (o) => setOutfit(o), decline: () => startMission(MISSIONS.length), free: () => !impacts.fallen && !trip && !openAt,
     deliver: (v) => {
       const at = player.mesh.position, c = new Vehicle(scene, v.kind, at.x + 4, at.z, player.h, v.color, v.style);
-      collide(c.pos, 1.6); parked.push(c); say(`${v.name} está do seu lado`, 2);
+      collide(c.pos, 1.6); if (v === rankCar(crime.rank())) { if (c.rider) c.rider.visible = true; adopt(c); } else parked.push(c); say(`${v.name} está do seu lado`, 2);
     },
   },
 });
@@ -698,6 +723,10 @@ const fullMap = createMap({
 const currentMenu = () => placeMenu() || ['', []];
 function interact() {
   if (openAt) return closeMenu();
+  // carro perto vale mais que o menu do aeroporto, que pega uma área grande
+  const c = player.car ? null : nearest();
+  if (isFamily(c)) return carMenu(c);
+  if (c && airportMenu()) return drive(c);
   const m = placeMenu();
   if (m) showMenu(m); else enterExit();
 }
@@ -734,14 +763,15 @@ $('vila').onclick = () => {
 const down = (...c) => (c.some((k) => keys[k]) ? 1 : 0);
 function nearest() {
   let best = null, min = 4.5;
-  for (const c of [...parked, ...traffic, jet]) {
-    const d = c.pos.distanceTo(player.mesh.position) - (c === jet ? 4 : 0);
+  for (const c of [...parked, ...convoy.cars, ...traffic, jet]) {
+    const d = c.pos.distanceTo(player.mesh.position) - (c === jet ? 4 : isFamily(c) ? 1.2 : 0);
     if (d < min) { min = d; best = c; }
   }
   return best;
 }
 
 function enterExit() {
+  if (chauffeur) { chauffeur.car.v = 0; chauffeur = null; }     // o motorista para para o chefe descer
   if (player.car) {
     const c = player.car;
     if (c.kind === 'plane' && c.alt > 0.5) return say('Pouse antes de sair', 1.5);
@@ -769,11 +799,14 @@ function enterExit() {
     collide(player.mesh.position, 0.5);
     player.h = c.h; c.v = 0; c.mesh.rotation.z = 0;
     if (c.me) c.me.visible = false; else if (c.rider) c.rider.visible = false;
+    if (c === familyCar && c.rider) c.rider.visible = true;     // o motorista fica esperando
     player.mesh.visible = true; player.car = null;
     return;
   }
   const c = nearest();
-  if (!c) return;
+  if (c) drive(c);
+}
+function drive(c) {
   if (c === jet) {
     if (!empire.state.jet) return say('Jatinho à venda: compre no balcão do embarque (ou pela Família, no celular)', 3.5);
     player.car = jet; player.mesh.visible = false;
@@ -1264,7 +1297,8 @@ function frame(now) {
       if (got) { const n = crime.reinforce(); say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
     }
     $('place').textContent = placeName(pos.x, pos.z);
-    $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
+    const close = player.car ? null : nearest();
+    $('hint').textContent = isFamily(close) ? 'Aperte E · Carro da Família' : close && airportMenu() ? 'Aperte E para entrar' : placeMenu() ? `Aperte E · ${placeMenu()[0]}` : close ? 'Aperte E para entrar' : '';
   }
   streets(dt, duskWanted);
   for (const b of publics) { const inside = b.inside(pos.x, pos.z); b.roof.visible = b.plate.visible = !inside; b.group.visible = Math.hypot(pos.x - b.x, pos.z - b.z) < 260; }
@@ -1304,5 +1338,5 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
 $('start').classList.add('ready');   // tudo montado: libera os botões

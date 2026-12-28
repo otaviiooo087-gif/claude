@@ -59,3 +59,7 @@ Em qualquer aeroporto dá para pilotar o jatinho da Família.
 ## Escolta e comboio
 De Capitão para cima carros pretos seguem você (1 a 3, conforme a patente) e esperam no desembarque. De Chefe de Área para cima dois jatos voam ao lado do jatinho.
 O menu do celular da Família liga e desliga a escolta.
+
+## Carro da Família
+Cada patente alta tem o seu: Sedã do Capitão, Serrano do Chefe de Área, Imperial do Subchefe e a limusine Soberano do Chefão.
+Perto dele, aperte E e escolha entre dirigir ou ir com o motorista. No celular da Família, "Chamar meu carro" traz o carro até você.

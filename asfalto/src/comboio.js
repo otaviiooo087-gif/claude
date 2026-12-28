@@ -11,9 +11,9 @@ export function createConvoy({ scene, player, api }) {
   const size = () => (!on || api.rank() < 2 ? 0 : api.rank() >= 4 ? 3 : api.rank() - 1);
   const clear = () => { for (const c of cars.splice(0)) scene.remove(c.mesh); dismiss(); trail.length = 0; meet = null; };
   const dismiss = () => { for (const g of guards.splice(0)) scene.remove(g); };
-  function car(x, z, h) {
-    const c = new Vehicle(scene, 'car', x, z, h, '#0b0c0e', cars.length ? 'serrano' : 'imperial');
-    if (c.rider) c.rider.visible = true;
+  function car(x, z, h, style = 'suv') {
+    const c = new Vehicle(scene, 'car', x, z, h, '#0b0c0e', style);
+    if (c.rider) c.rider.visible = true;               // motorista ao volante
     c.mesh.rotation.y = h; cars.push(c);
     return c;
   }
@@ -22,14 +22,14 @@ export function createConvoy({ scene, player, api }) {
     const last = trail[0];
     if (!last || Math.hypot(lead.pos.x - last.x, lead.pos.z - last.z) > 2) { trail.unshift({ x: lead.pos.x, z: lead.pos.z }); if (trail.length > 40) trail.pop(); }
     while (cars.length < size()) {
-      const k = cars.length + 1;
-      car(lead.pos.x - Math.sin(lead.h) * SPACING * k, lead.pos.z - Math.cos(lead.h) * SPACING * k, lead.h);
+      const k = cars.length + 1, back = SPACING * k + 7;
+      car(lead.pos.x - Math.sin(lead.h) * back, lead.pos.z - Math.cos(lead.h) * back, lead.h);
     }
     cars.forEach((c, i) => {
       // o ponto do rastro que fica (i + 1) * SPACING metros atrás
-      let left = SPACING * (i + 1), from = lead.pos, to = null;
+      let left = SPACING * (i + 1) + 7, from = lead.pos, to = null;
       for (const p of trail) { const d = Math.hypot(p.x - from.x, p.z - from.z); if (d >= left) { to = { x: from.x + ((p.x - from.x) * left) / d, z: from.z + ((p.z - from.z) * left) / d }; break; } left -= d; from = p; }
-      to ||= { x: lead.pos.x - Math.sin(lead.h) * SPACING * (i + 1), z: lead.pos.z - Math.cos(lead.h) * SPACING * (i + 1) };
+      to ||= { x: lead.pos.x - Math.sin(lead.h) * (SPACING * (i + 1) + 7), z: lead.pos.z - Math.cos(lead.h) * (SPACING * (i + 1) + 7) };
       const dx = to.x - c.pos.x, dz = to.z - c.pos.z, gap = Math.hypot(dx, dz);
       if (gap > 120) { c.pos.x = to.x; c.pos.z = to.z; return; }
       if (gap < 0.4) { c.v = 0; return; }
@@ -60,6 +60,9 @@ export function createConvoy({ scene, player, api }) {
     get on() { return on; },
     toggle() { on = !on; if (!on) clear(); return on; },
     clear,
+    cars,
+    // o chefe assumiu um dos carros: ele sai da escolta
+    take(c) { const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); },
     get count() { return { cars: cars.length, guards: guards.length, jets: jets.filter((j) => j.visible).length }; },
     // comboio parado, pronto, com seguranças ao lado; h é para onde os carros apontam
     welcome(x, z, h) {
@@ -68,7 +71,7 @@ export function createConvoy({ scene, player, api }) {
       if (!n) return 0;
       const fx = Math.sin(h), fz = Math.cos(h), sx = Math.cos(h), sz = -Math.sin(h);
       for (let k = 0; k < n; k++) {
-        const c = car(x + fx * (5 - k * SPACING), z + fz * (5 - k * SPACING), h);
+        const c = car(x + fx * (5 - k * SPACING), z + fz * (5 - k * SPACING), h, k ? 'suv' : api.style());
         const g = makePerson('#0e0f12', '#0e0f12');
         g.userData.look = ['M08', 'M05', 'M12'][k % 3];
         g.position.set(c.pos.x - sx * 2.1, 0, c.pos.z - sz * 2.1); g.rotation.y = Math.atan2(sx, sz); walk(g, 0);

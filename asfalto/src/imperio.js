@@ -16,15 +16,18 @@ export const OUTFITS = [
 ];
 export const FLEET = [
   { name: 'Moto preta da Família', rank: 1, price: 1800, kind: 'moto', color: '#0d0e10' },
-  { name: 'Sedã de vidro escuro', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
+  { name: 'Sedã do Capitão', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
   { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
   { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#0b0c0e' },
-  { name: 'Serrano preto blindado', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
-  { name: 'Imperial, o sedã do Capo', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
+  { name: 'Serrano do Chefe de Área', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
+  { name: 'Imperial do Subchefe', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
+  { name: 'Soberano, a limusine do Chefão', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
 // o que cada patente entrega de graça (índices de FLEET)
-const PERKS = { 2: { car: 1 }, 3: { car: 4 }, 4: { car: 5, jet: true }, 5: { car: 3 } };
+const PERKS = { 2: { car: 1 }, 3: { car: 4 }, 4: { car: 5, jet: true }, 5: { car: 6 } };
+// o carro da Família de cada patente alta
+export const rankCar = (rank) => (rank < 2 ? null : FLEET[PERKS[Math.min(5, rank)].car]);
 
 // serviços do chefe: cada etapa é um ponto do mapa
 const JOBS = [
@@ -176,15 +179,16 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     state: s, answer, goods, wardrobe, path,
     // entrega o que a patente atual dá e ainda não foi entregue; devolve a lista do que veio
     promote(rank) {
-      if (s.family !== 'sim' || rank <= s.perk || rank < 2) return null;
+      if (s.family !== 'sim' || rank < 2 || (rank <= s.perk && s.fleet.includes(PERKS[Math.min(5, rank)].car))) return null;
       let car = null; const got = [];
-      for (let r = Math.max(2, s.perk + 1); r <= rank; r++) {
+      for (let r = 2; r <= Math.min(5, rank); r++) {
         const p = PERKS[r];
         if (!s.fleet.includes(p.car)) { s.fleet.push(p.car); got.push(FLEET[p.car].name); }
         car = FLEET[p.car];
         if (p.jet && !s.jet) { s.jet = true; got.push('jatinho da Família'); }
       }
-      s.perk = rank; api.deliver(car); api.save();
+      s.perk = rank; if (!got.length) return null;
+      api.deliver(car); api.save();
       return got;
     },
     board() {
