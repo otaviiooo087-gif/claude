@@ -1246,3 +1246,4 @@ else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
 window.__game = { events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+$('start').classList.add('ready');   // tudo montado: libera os botões
