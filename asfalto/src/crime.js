@@ -17,10 +17,10 @@ export const WEAPONS = [
   { name: 'Metralhadora pesada', price: 20000, rank: 5, ammo: 250, dmg: 36, rate: 0.08, range: 55, shots: 1 },
 ];
 export const RANKS = [
-  { name: 'Entregador', at: 0, crew: 0 }, { name: 'Soldado', at: 200, crew: 1 }, { name: 'Capitão', at: 800, crew: 2 },
-  { name: 'Chefe de Área', at: 1800, crew: 3 }, { name: 'Subchefe', at: 3200, crew: 4 }, { name: 'Chefão', at: 5000, crew: 6 },
-  { name: 'Conselheiro', at: 9000, crew: 7 }, { name: 'Capo Regional', at: 15000, crew: 7 }, { name: 'Capo Nacional', at: 25000, crew: 8 },
-  { name: 'Embaixador', at: 40000, crew: 8 }, { name: 'Don', at: 60000, crew: 9 }, { name: 'Don Mundial', at: 100000, crew: 10 },
+  { name: 'Chefe de Rua', at: 0, crew: 0 }, { name: 'Chefe de Bairro', at: 200, crew: 1 }, { name: 'Chefe de Cidade', at: 800, crew: 2 },
+  { name: 'Chefe de Município', at: 1800, crew: 3 }, { name: 'Chefe de Estado', at: 3200, crew: 4 }, { name: 'Chefe de País', at: 5000, crew: 6 },
+  { name: 'Chefe de Países', at: 9000, crew: 7 }, { name: 'Tesoureiro da Famiglia', at: 15000, crew: 7 }, { name: 'Capo da Máfia', at: 25000, crew: 8 },
+  { name: 'Conselheiro Mundial', at: 40000, crew: 8 }, { name: 'Don Mundial', at: 60000, crew: 9 }, { name: 'Chefe da ONU', at: 100000, crew: 10 },
 ];
 const ENDLESS = 50000;                                  // depois de Don Mundial, um nível a cada tanto de respeito
 // o que o nível dá: renda, pagamento de serviço, desconto no suborno e mesada
@@ -148,7 +148,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   const rank = () => RANKS.reduce((r, x, i) => (s.respect >= x.at ? i : r), 0);
   const top = RANKS.length - 1;
   const level = () => rank() + (rank() === top ? Math.floor((s.respect - RANKS[top].at) / ENDLESS) : 0);
-  const rankName = () => (level() > top ? `Don Mundial · nível ${level() - top + 1}` : RANKS[rank()].name);
+  const rankName = () => (level() > top ? `Chefe da ONU · nível ${level() - top + 1}` : RANKS[rank()].name);
   const holds = (region) => region.turfs.every((i) => s.turf.has(i));
   const turfIncome = (i) => (TURFS[i].income || 200) * (REGIONS.some((r) => r.turfs.includes(i) && holds(r)) ? 2 : 1) * (REGIONS[s.focus]?.turfs.includes(i) ? 1.5 : 1);
   const earnings = () => Math.round(([...s.owned].reduce((a, i) => a + BUSINESSES[i].price * 0.05, 0) + [...s.turf].reduce((a, i) => a + turfIncome(i), 0)) * perks(level()).income + perks(level()).stipend);
@@ -156,7 +156,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   const power = () => ({
     influence: s.turf.size * 40 + s.owned.size * 15 + level() * 60 + REGIONS.filter(holds).length * 100,
     force: s.crew * 10 + s.turf.size * 15 + level() * 25,
-    next: rank() < top ? { name: RANKS[rank() + 1].name, need: RANKS[rank() + 1].at - s.respect } : { name: `Don Mundial · nível ${level() - top + 2}`, need: ENDLESS - ((s.respect - RANKS[top].at) % ENDLESS) },
+    next: rank() < top ? { name: RANKS[rank() + 1].name, need: RANKS[rank() + 1].at - s.respect } : { name: `Chefe da ONU · nível ${level() - top + 2}`, need: ENDLESS - ((s.respect - RANKS[top].at) % ENDLESS) },
   });
 
   // mira assistida: o alvo mais à frente e à vista
@@ -461,6 +461,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     send(seconds, back) { const c = crew.find((q) => !q.dead && q.away === undefined); if (!c) return false; c.away = seconds; c.back = back; return true; },
     get raid() { return raid && { ...TURFS[raid.turf], by: RIVAL_NAMES[raid.by], left: raid.left }; },
     raidNow() { raidTimer = 0; },
+    peace(seconds) { raid = null; raidTimer = seconds; },
     // troca as armas de todos os capangas
     upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },

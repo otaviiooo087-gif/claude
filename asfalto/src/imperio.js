@@ -12,16 +12,16 @@ export const OUTFITS = [
   { name: 'Jaqueta de couro', rank: 1, price: 900, shirt: '#6b3a1f', sleeves: '#6b3a1f' },
   { name: 'Camisa social azul', rank: 2, price: 1500, shirt: '#5b8fd6', sleeves: '#5b8fd6', pants: '#c9b892' },
   { name: 'Terno preto', rank: 3, price: 5000, shirt: '#24262c', sleeves: '#24262c', pants: '#24262c' },
-  { name: 'Terno branco do Chefão', rank: 5, price: 12000, shirt: '#eeeae0', sleeves: '#eeeae0', pants: '#eeeae0' },
+  { name: 'Terno branco do Don', rank: 5, price: 12000, shirt: '#eeeae0', sleeves: '#eeeae0', pants: '#eeeae0' },
 ];
 export const FLEET = [
   { name: 'Moto preta da Família', rank: 1, price: 1800, kind: 'moto', color: '#0d0e10' },
-  { name: 'Sedã do Capitão', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
+  { name: 'Sedã do Chefe de Cidade', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
   { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
-  { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#0b0c0e' },
-  { name: 'Serrano do Chefe de Área', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
-  { name: 'Imperial do Subchefe', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
-  { name: 'Soberano, a limusine do Chefão', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
+  { name: 'Picape do Chefe de País', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#0b0c0e' },
+  { name: 'Serrano do Chefe de Município', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
+  { name: 'Imperial do Chefe de Estado', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
+  { name: 'Soberano, a limusine do Chefe de País', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
 // o que cada patente entrega de graça (índices de FLEET)

@@ -78,3 +78,9 @@ Escolta: carro do chefe no meio, batedor na frente, motos dos lados e carros atr
 ## Helicóptero, piloto particular e favela
 Heliporto ao lado da Casa da Família (a partir de Subchefe): pilote ou mande o piloto levar. No celular, "Chamar o helicóptero".
 No aeroporto, "Jatinho com piloto particular". A favela tem pipas, bandeirinhas, boteco e ponto de moto-táxi.
+
+## Cargos e reunião de chefes
+De Chefe de Rua a Chefe da ONU (título de jogo), com níveis sem fim. Celular → "Escada de cargos".
+De Chefe de Município para cima, "Convocar reunião de chefes": seis chefes na Casa da Família, segurança no perímetro,
+conversa com o jeito de cada região e decisão na mesa. Pode haver ataque rival no meio.
+Tesoureiro da Famiglia lava o dinheiro sujo pelo celular.
