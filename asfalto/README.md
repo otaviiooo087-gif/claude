@@ -74,3 +74,7 @@ Ilhas Cayman: fortaleza com pista própria, só de jatinho; a polícia não entr
 Casa da Família ao lado da Dutra, entre o Rio e o condomínio: sente à mesa para decidir a cidade, fazer trégua ou jantar.
 Escolta: carro do chefe no meio, batedor na frente, motos dos lados e carros atrás, crescendo com a patente.
 "Comandar capangas" melhora as armas deles. Famílias rivais atacam suas áreas: defenda em 4 minutos ou perde.
+
+## Helicóptero, piloto particular e favela
+Heliporto ao lado da Casa da Família (a partir de Subchefe): pilote ou mande o piloto levar. No celular, "Chamar o helicóptero".
+No aeroporto, "Jatinho com piloto particular". A favela tem pipas, bandeirinhas, boteco e ponto de moto-táxi.

@@ -22,6 +22,8 @@ import { createCockpit } from './painel.js';
 import { createConvoy } from './comboio.js';
 import { buildCayman } from './cayman.js';
 import { createFamily, HOUSE } from './familia.js';
+import { Heli } from './helicoptero.js';
+import { createFavelaLife } from './favelavida.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -209,7 +211,8 @@ const impacts = createImpacts({
 // sai do avião à força (queda, prisão ou desmaio): o jatinho volta para a pista
 function leavePlane() {
   if (player.car?.kind !== 'plane') return;
-  jet.park(...JET_HOME); jet.mesh.userData.inside.visible = false;
+  if (player.car === heli) heli.park(...HELI_HOME);
+  else jet.park(...JET_HOME); jet.mesh.userData.inside.visible = false;
   player.car = null; player.mesh.visible = true; player.mesh.position.set(200, 0, 90);
 }
 // apagou: tela escura, o personagem cai e acorda no hospital
@@ -393,7 +396,7 @@ function press(code) {
     else {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
-        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)], ...(crime.raid ? [[`Traçar rota para defender ${crime.raid.name}`, () => { closeMenu(); empire.setWaypoint({ x: crime.raid.x, z: crime.raid.z, label: crime.raid.name }); }]] : []),
+        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o helicóptero', () => { closeMenu(); callHeli(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)], ...(crime.raid ? [[`Traçar rota para defender ${crime.raid.name}`, () => { closeMenu(); empire.setWaypoint({ x: crime.raid.x, z: crime.raid.z, label: crime.raid.name }); }]] : []),
 
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
@@ -440,7 +443,13 @@ function airportMenu() {
     if (money < JET.legal) return say('Dinheiro insuficiente', 1.5);
     money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
   }]);
-  else flights.unshift(['✈ Pilotar o jatinho da Família daqui', () => { closeMenu(); flyFrom(from); }]);
+  else flights.unshift(['✈ Pilotar o jatinho da Família daqui', () => { closeMenu(); flyFrom(from); }], ['✈ Jatinho com piloto particular — R$ 800', () => setTimeout(() => {
+    showMenu(['Comandante: qual o destino?', AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).map(([to, i]) => [to.name, () => {
+      if (money < 800) return say('Dinheiro insuficiente', 1.5);
+      money -= 800; wanted = 0; closeMenu(); startTrip(at, i, true); say(`Comandante: "Bem-vindo a bordo. Próxima parada, ${to.name}."`, 3.5);
+    }])]);
+    openAt.sticky = true;
+  })]);
   return [`Aeroporto · ${from.name}`, flights];
 }
 // ---------- patente alta: motorista leva aonde mandar ----------
@@ -523,6 +532,46 @@ function updateHouse(pos) {                                     // chegando em c
   else if (d > 80) atHouse = false;
 }
 const cayman = buildCayman(scene);
+// ---------- aviões parados nos pátios ----------
+AIRPORTS.forEach((a, i) => {
+  [[a.x1 - 22, a.z + 24, i % 2 ? 'taxi' : 'carga'], [a.x1 - 52, a.z + 23, 'taxi']].slice(0, a.id === 'santos' ? 1 : 2).forEach(([x, z, type]) => {
+    const m = buildPlane(type); m.userData.inside.visible = false; m.position.set(x, 0, z); m.rotation.y = -Math.PI / 2; scene.add(m);
+    solids.push({ x0: x - 7, z0: z - 2, x1: x + 7, z1: z + 2 });
+  });
+});
+// ---------- helicóptero ----------
+const HELI_RANK = 4, HELI_HOME = [590, -64, -Math.PI / 2];
+const heli = new Heli(scene, ...HELI_HOME);
+const favela = createFavelaLife(scene);
+const canHeli = () => empire.state.family === 'sim' && crime.rank() >= HELI_RANK;
+function heliDestinations(go) {
+  const at = heli.pos;
+  const list = [['Casa da Família', HELI_HOME[0], HELI_HOME[1]], ...AIRPORTS.filter((a) => !a.private).map((a) => [`Aeroporto · ${a.name}`, a.board[0] - 6, a.z - 14]),
+    ['Fortaleza em Cayman', 5320, 30], ['Orla do Rio', 60, 140], ['Favela do Morro', -150, -126]].filter(([, x, z]) => Math.hypot(x - at.x, z - at.z) > 30);
+  showMenu(['Piloto: para onde, chefe?', list.map(([label, x, z]) => [`${label} · ${Math.round(Math.hypot(x - at.x, z - at.z))} m`, () => { closeMenu(); go({ x, z, label }); }])]);
+  openAt.sticky = true;
+}
+function boardHeli(to) {
+  player.car = heli; player.mesh.visible = false; heli.auto = to || null;
+  say(to ? `Piloto: "Decolando para ${to.label}." (T para pular o voo)` : 'Espaço sobe · Shift desce · W/S frente e ré · A/D vira · V cabine', 5);
+}
+function heliMenu() {
+  if (!canHeli()) return say(`Helicóptero é para ${RANKS[HELI_RANK].name} ou mais`, 3);
+  showMenu(['Helicóptero da Família', [
+    ['Pilotar eu mesmo', () => { closeMenu(); boardHeli(); }],
+    ['Voar com o piloto — R$ 500', () => setTimeout(() => heliDestinations((to) => {
+      if (money < 500) return say('Dinheiro insuficiente', 1.5);
+      money -= 500; boardHeli(to);
+    }))],
+  ]]);
+}
+function callHeli() {
+  if (!canHeli()) return say(`Helicóptero é para ${RANKS[HELI_RANK].name} ou mais`, 3);
+  if (player.car || trip) return say('Desça do veículo primeiro', 2);
+  const at = player.mesh.position;
+  heli.park(at.x + Math.cos(player.h) * 7, at.z - Math.sin(player.h) * 7, player.h); collide(heli.pos, heli.spec.r);
+  say('O helicóptero pousou do seu lado', 2.5);
+}
 function caymanMenu() {
   const p = player.mesh.position;
   if (Math.hypot(p.x - cayman.door[0], p.z - cayman.door[1]) > 6) return null;
@@ -697,19 +746,23 @@ const empire = createEmpire({
 let trip = null;
 const airliner = buildPlane('comercial');
 airliner.visible = false; airliner.rotation.order = 'YXZ'; scene.add(airliner);
-function startTrip(from, to) {
+const privateJet = buildPlane('jato');
+privateJet.visible = false; privateJet.userData.inside.visible = false; privateJet.rotation.order = 'YXZ'; scene.add(privateJet);
+let ship = airliner;
+function startTrip(from, to, vip = false) {
+  ship = vip ? privateJet : airliner;
   const a = AIRPORTS[from], b = AIRPORTS[to], dir = b.x0 > a.x0 ? 1 : -1, dist = Math.hypot(b.x0 - a.x0, b.z - a.z);
   // decola alinhado com a pista, faz a curva no alto e pousa alinhado
   const p0 = new THREE.Vector3(dir > 0 ? a.x0 + 10 : a.x1 - 10, 0, a.z), p3 = new THREE.Vector3(dir > 0 ? b.x1 - 30 : b.x0 + 30, 0, b.z), reach = Math.max(180, Math.abs(p3.x - p0.x) * 0.4);
   const curve = new THREE.CubicBezierCurve3(p0, p0.clone().setX(p0.x + dir * reach), p3.clone().setX(p3.x - dir * reach), p3);
   trip = { to, t: 0, window: true, curve, time: THREE.MathUtils.clamp(dist / 90, 18, 45) };
-  airliner.visible = true; player.mesh.visible = false;
+  ship.visible = true; player.mesh.visible = false;
   say(`Voo para ${b.name}. V troca a vista · E pula`, 4);
 }
 function endTrip() {
   if (!trip) return;
   const to = AIRPORTS[trip.to];
-  trip = null; airliner.visible = false; airliner.userData.seat.visible = false; airliner.userData.ports.visible = true;
+  trip = null; ship.visible = false; if (ship.userData.seat) ship.userData.seat.visible = false; if (ship.userData.ports) ship.userData.ports.visible = true;
   player.mesh.visible = true; player.mesh.position.set(to.board[0], 0, to.board[1] - 1); first = true;
   const [bx, bz] = to.board;
   // primeiro lugar sem parede no meio, para os carros não nascerem dentro do terminal
@@ -724,23 +777,24 @@ function updateTrip(dt) {
   if (trip.t >= 1) return endTrip();
   const ease = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), t = trip.t, u = t * t * (3 - 2 * t);
   const height = (v) => 110 * (ease(0.14, 0.38, v) - ease(0.66, 0.93, v));
-  trip.curve.getPoint(u, airliner.position);
+  trip.curve.getPoint(u, ship.position);
   const ahead = trip.curve.getTangent(u);
-  airliner.position.y = height(t);
-  airliner.rotation.set(-THREE.MathUtils.clamp((height(t + 0.01) - height(t)) * 0.035, -0.16, 0.2), Math.atan2(ahead.x, ahead.z), 0);
-  player.mesh.position.set(airliner.position.x, 0, airliner.position.z);
+  ship.position.y = height(t);
+  ship.rotation.set(-THREE.MathUtils.clamp((height(t + 0.01) - height(t)) * 0.035, -0.16, 0.2), Math.atan2(ahead.x, ahead.z), 0);
+  player.mesh.position.set(ship.position.x, 0, ship.position.z);
 }
 function tripCamera() {
-  const u = airliner.userData, win = trip.window;
-  u.seat.visible = win; u.ports.visible = !win;
-  airliner.updateMatrixWorld(true);
+  const u = ship.userData, win = trip.window && !!u.seat?.userData.eye;
+  if (u.seat) u.seat.visible = win;
+  if (u.ports) u.ports.visible = !win;
+  ship.updateMatrixWorld(true);
   if (win) {
-    camera.position.copy(airliner.localToWorld(u.seat.userData.eye.clone()));
+    camera.position.copy(ship.localToWorld(u.seat.userData.eye.clone()));
     look.copy(u.seat.userData.eye).add(eye.set(1.4, -0.34, -0.2));
-    camera.lookAt(airliner.localToWorld(look));
+    camera.lookAt(ship.localToWorld(look));
   } else {
-    camera.position.copy(airliner.localToWorld(eye.set(20, 9, -34)));
-    camera.lookAt(look.copy(airliner.position).setY(airliner.position.y + 3));
+    camera.position.copy(ship.localToWorld(eye.set(20, 9, -34)));
+    camera.lookAt(look.copy(ship.position).setY(ship.position.y + 3));
   }
   if (camera.near !== 0.1) { camera.near = 0.1; camera.updateProjectionMatrix(); }
 }
@@ -781,6 +835,7 @@ function interact() {
   // carro perto vale mais que o menu do aeroporto, que pega uma área grande
   const c = player.car ? null : nearest();
   if (isFamily(c)) return carMenu(c);
+  if (c === heli) return heliMenu();
   if (c && airportMenu()) return drive(c);
   const m = placeMenu();
   if (m) showMenu(m); else enterExit();
@@ -818,8 +873,8 @@ $('vila').onclick = () => {
 const down = (...c) => (c.some((k) => keys[k]) ? 1 : 0);
 function nearest() {
   let best = null, min = 4.5;
-  for (const c of [...parked, ...convoy.cars, ...traffic, jet]) {
-    const d = c.pos.distanceTo(player.mesh.position) - (c === jet ? 4 : isFamily(c) ? 1.2 : 0);
+  for (const c of [...parked, ...convoy.cars, ...traffic, jet, heli]) {
+    const d = c.pos.distanceTo(player.mesh.position) - (c === jet || c === heli ? 3 : isFamily(c) ? 1.2 : 0);
     if (d < min) { min = d; best = c; }
   }
   return best;
@@ -862,6 +917,7 @@ function enterExit() {
   if (c) drive(c);
 }
 function drive(c) {
+  if (c === heli) return canHeli() ? boardHeli() : say(`Helicóptero é para ${RANKS[HELI_RANK].name} ou mais`, 3);
   if (c === jet) {
     if (!empire.state.jet) return say('Jatinho à venda: compre no balcão do embarque (ou pela Família, no celular)', 3.5);
     player.car = jet; player.mesh.visible = false;
@@ -1006,6 +1062,7 @@ function updatePlayer(dt) {
     if (event === 'caiu') { say('O avião caiu', 3); thudSound(); knockout(); }
     else if (event === 'decolou') say('Decolou!', 1.5);
     else if (event === 'pousou') { c.flown = true; say('Pouso feito', 1.5); }
+    else if (event === 'chegou') say('Piloto: "Chegamos, chefe." (E para descer)', 3);
     return;
   }
   if (player.car) {
@@ -1354,6 +1411,7 @@ function frame(now) {
     updateStreet(pos);
     convoy.update(dt, pos);
     family.update(dt); updateHouse(pos);
+    heli.update(dt, player.car === heli); favela.update(dt);
     if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
       const got = empire.promote(crime.rank());
       if (got) { const n = crime.reinforce(); say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
@@ -1400,5 +1458,5 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { heli, callHeli, heliMenu, family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
 $('start').classList.add('ready');   // tudo montado: libera os botões

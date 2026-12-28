@@ -17,6 +17,8 @@ function slab(points, thick) {
 
 const TYPES = {
   jato: { len: 15, r: 1.05, body: '#14161b', stripe: '#d4a93a', span: 7.4, eye: [-0.34, 0.5, 5.35], name: 'FAMÍLIA' },
+  taxi: { len: 11, r: 0.85, body: '#f4f5f7', stripe: '#c0392b', span: 6.4, eye: [-0.3, 0.45, 3.9], name: 'TÁXI AÉREO' },
+  carga: { len: 24, r: 1.8, body: '#7d8791', stripe: '#1f4e79', span: 13, eye: [-0.55, 0.9, 9.5], name: 'CARGA SUL' },
   comercial: { len: 30, r: 1.9, body: '#f4f5f7', stripe: '#0f5ab4', span: 15, eye: [-0.6, 0.95, 11.9], name: 'ASAS DO BRASIL' },
 };
 
