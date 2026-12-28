@@ -257,7 +257,14 @@ function say(text, secs = 2.5) {
   reply.textContent = text;
 }
 // aviso de cada entrada e saída de dinheiro, com o motivo
-let seenMoney = null, taskKey = '';
+let seenMoney = null, seenDirty = null, taskKey = '';
+function toast(text, note, kind) {
+  const t = document.createElement('div'), why = document.createElement('small');
+  t.className = kind; t.textContent = text; why.textContent = note; t.append(why);
+  $('toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'dirty' ? 7000 : 4500);
+  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+}
 function tasks(list) {
   const live = list.filter((t) => t[1]), key = JSON.stringify(live);
   if (key === taskKey) return;
@@ -268,17 +275,14 @@ function tasks(list) {
   }));
 }
 function moneyToast() {
+  const dirty = city.state.dirty;
+  if (seenDirty !== null && started && dirty > seenDirty) toast(`+ R$ ${(dirty - seenDirty).toLocaleString('pt-BR')} sujo`, 'Lave num comércio seu ou com o Seu Nestor para poder gastar', 'dirty');
+  seenDirty = dirty;
   if (seenMoney === null || !started) { seenMoney = money; return; }
   const d = money - seenMoney;
   if (!d) return;
   seenMoney = money;
-  const t = document.createElement('div');
-  t.className = d < 0 ? 'out' : '';
-  t.textContent = `${d > 0 ? '+' : '−'} R$ ${Math.abs(d).toLocaleString('pt-BR')}`;
-  const why = document.createElement('small'); why.textContent = msgTime > 0 ? lastSaid : d > 0 ? 'recebido' : 'pagamento'; t.append(why);
-  $('toasts').append(t);
-  setTimeout(() => t.remove(), 4500);
-  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  toast(`${d > 0 ? '+' : '−'} R$ ${Math.abs(d).toLocaleString('pt-BR')}`, msgTime > 0 ? lastSaid : d > 0 ? 'recebido' : 'pagamento', d < 0 ? 'out' : '');
 }
 function startMission(i) {
   mission = i;
@@ -1198,7 +1202,7 @@ function frame(now) {
     if (openAt && !openAt.sticky && openAt.distanceTo(pos) > 3) closeMenu();
     $('life').innerHTML = crime.hud();
     if (msgTime > 0 && (msgTime -= dt) <= 0) $('msg').textContent = '';
-    $('money').textContent = `${homes.clock()} · R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
+    $('money').textContent = `${homes.clock()} · R$ ${money}${city.state.dirty ? ` · sujo R$ ${city.state.dirty}` : ''} · ✉ ${found.size}/${CARDS.length}`;
     $('stars').textContent = '★'.repeat(wanted);
     $('speed').textContent = '';
     updateGauge(dt);
