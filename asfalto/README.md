@@ -55,3 +55,7 @@ Armado e a pé, a mira aparece na tela (vermelha quando travada num alvo); **F**
 A partir de Capitão a Família entrega carro preto e capangas; Subchefe recebe o jatinho. Há sete armas.
 No computador a mira segue o mouse (clique para atirar); em primeira pessoa, levar o mouse à beirada vira o corpo.
 Em qualquer aeroporto dá para pilotar o jatinho da Família.
+
+## Escolta e comboio
+De Capitão para cima carros pretos seguem você (1 a 3, conforme a patente) e esperam no desembarque. De Chefe de Área para cima dois jatos voam ao lado do jatinho.
+O menu do celular da Família liga e desliga a escolta.
