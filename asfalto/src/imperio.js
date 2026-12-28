@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RANKS, BUSINESSES, HQS } from './crime.js';
 import { ground } from './terrain.js';
+import { gpsNodes } from './world.js';
 
 const BOSS = 'Capo Salvatore';      // organização Montenegro (fictícia)
 // bens liberados em cada cargo
@@ -28,6 +29,12 @@ const JOBS = [
   { min: 1, title: 'Carro quente', call: 'Tem polícia farejando. Sai daqui, despista e me espera na Vila.', wanted: 2, steps: [['Despiste a polícia'], ['Esconda-se na Vila Aurora', 90, -165]], dirty: 2500, respect: 140 },
   { min: 1, title: 'Acerto de contas', call: 'Os Corvos montaram banca na Vila. Vai lá e bota eles pra correr.', steps: [['Expulse os Corvos da Vila', 60, -165, 4]], dirty: 3000, respect: 180 },
   { min: 2, title: 'Carregamento na estrada', call: 'Uma carga precisa chegar em Aparecida. Depois volta por Resende.', steps: [['Carregue no porto', -262, 40], ['Entregue em Aparecida', 1500, -40], ['Busque o pagamento em Resende', 820, -40]], dirty: 7000, respect: 300 },
+  { min: 0, title: 'Frete para Santos', call: 'Uma carga sai da sede de São Paulo para o cais de Santos. Sem perguntas.', steps: [['Carregue na sede de São Paulo', 3062, -40], ['Entregue no cais de Santos', 3175, 360]], dirty: 2200, respect: 110 },
+  { min: 1, title: 'Carga do porto para a capital', call: 'Chegou mercadoria no porto. Leva para São Paulo.', wanted: 2, steps: [['Pegue a carga no cais', 3240, 360], ['Entregue em São Paulo', 3137, 40]], dirty: 5000, respect: 220 },
+  { min: 1, title: 'Alvo: o contador traidor', call: 'O Valdir vendeu nossos números. Ele anda cercado no cais. Resolve.', steps: [['Elimine Valdir e a escolta no cais de Santos', 3200, 372, 3]], dirty: 6500, respect: 320 },
+  { min: 2, title: 'Carregamento para a Bolívia', call: 'O sócio boliviano espera em Santa Rosa. Estrada ou avião, você escolhe. A fronteira costuma dar problema.', steps: [['Carregue no cais de Santos', 3175, 360], ['Passe pela fronteira', 3950, 40], ['Entregue na praça de Santa Rosa', 4620, 75]], dirty: 22000, respect: 600 },
+  { min: 2, title: 'Volta da Bolívia', call: 'Busca o pagamento em Santa Rosa e traz para São Paulo.', steps: [['Receba na praça de Santa Rosa', 4620, 75], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 18000, respect: 500 },
+  { min: 3, title: 'Alvo: o chefe do cais', call: 'O Bigode manda no porto e não quer pagar. Tira ele do caminho.', steps: [['Elimine o Bigode e os homens dele', 3330, 360, 6]], dirty: 16000, respect: 700 },
   { min: 3, title: 'Negócio em São Paulo', call: 'O pessoal de São Paulo quer conversar. Leva a mala até lá.', steps: [['Pegue a mala na sede', -37, 40], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 15000, respect: 500 },
 ];
 
@@ -46,14 +53,14 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
   const dummy = new THREE.Object3D();
 
   // caminho pelas ruas (menor distância entre cruzamentos)
-  const closest = (x, z) => nodes.reduce((a, n) => (Math.hypot(n.x - x, n.z - z) < Math.hypot(a.x - x, a.z - z) ? n : a));
+  const closest = (x, z) => [...nodes, ...gpsNodes].reduce((a, n) => (Math.hypot(n.x - x, n.z - z) < Math.hypot(a.x - x, a.z - z) ? n : a));
   function path(from, to) {
     const a = closest(from.x, from.z), b = closest(to.x, to.z), dist = new Map([[a, 0]]), prev = new Map(), open = [a];
     while (open.length) {
       open.sort((p, q) => dist.get(p) - dist.get(q));
       const n = open.shift();
       if (n === b) break;
-      for (const k of n.next) {
+      for (const k of [...n.next, ...(n.gps || [])]) {
         const d = dist.get(n) + Math.hypot(k.x - n.x, k.z - n.z);
         if (d < (dist.get(k) ?? Infinity)) { dist.set(k, d); prev.set(k, n); open.push(k); }
       }
@@ -160,6 +167,12 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
 
   return {
     state: s, answer, goods, wardrobe,
+    board() {
+      if (s.family !== 'sim') return invite();
+      if (job) return say(`Você já está no serviço: ${job.data.title}`, 2);
+      const r = api.rank(), list = JOBS.filter((j) => j.min <= r).reverse().slice(0, 9);
+      showMenu(['Serviços da Montenegro', list.map((j) => [`${j.title} — R$ ${j.dirty} sujo`, () => { job = { data: j, i: 0 }; closeMenu(); step(); }])]);
+    },
     setWaypoint(p) { waypoint = p; routeTimer = 0; if (!p) { route = []; arrows.count = 0; beam.visible = false; } },
     get waypoint() { return waypoint; },
     get job() { return job; }, get ringing() { return ringing > 0; }, get route() { return route; },

@@ -31,6 +31,7 @@ export const TURFS = [
   { name: 'Praça dos Arcos', x: -37, z: -30, r: 30, men: 5, gang: '#4a1d6b' },
   { name: 'Bairro Oriental', x: 3325, z: -40, r: 40, men: 6, gang: '#5c6370' },
   { name: 'Estádio Paulistano', x: 3137, z: 120, r: 36, men: 7, gang: '#5c6370' },
+  { name: 'Porto de Santos', x: 3300, z: 372, r: 40, men: 7, gang: '#7a1f1f' },
 ];
 export const ARMORIES = [[-112, 32], [2987, 32]], HQS = [[-37, 48], [3062, -48]];
 const INCOME_EVERY = 30;

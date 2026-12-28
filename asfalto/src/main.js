@@ -13,6 +13,7 @@ import { glass } from './carros.js';
 import { createEmpire, JET } from './imperio.js';
 import { createHomes } from './imoveis.js';
 import { createMap } from './mapa.js';
+import { buildBeyond, AIRPORTS } from './alem.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -57,6 +58,7 @@ Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, n
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 const animateWorld = buildWorld(scene);
+buildBeyond(scene);
 
 // garoa paulistana
 const drops = new Float32Array(1500 * 3);
@@ -160,6 +162,13 @@ for (const [n, t] of [VILA, ...TOWNS.map((t) => ({ ...t, z: -40 }))].entries()) 
 const vilaBike = new Vehicle(scene, 'moto', VILA.x0 + 22, VILA.z + 3.5, Math.PI / 2, '#e85d04');
 parked.push(vilaBike);
 
+// gente no cais de Santos e nas ruas de Santa Rosa
+for (let i = 0; i < 24; i++) {
+  const bol = i >= 10, a = bol ? { x: 4462 + ((i * 41) % 300), z: i % 2 ? -13 : 66 + (i % 5) * 9 } : { x: 2985 + i * 34, z: i % 2 ? 351 : 369 };
+  const mesh = makePerson(['#c8102e', '#f4c300', '#2f6fb5', '#5f8f3a', '#e8e4da'][i % 5], '#3a3f47');
+  mesh.userData.look = ['M07', 'F01', 'M12', 'F05', 'M08', 'F12'][i % 6]; mesh.position.set(a.x, 0, a.z); scene.add(mesh);
+  people.push({ mesh, a, b: { x: a.x + 24, z: a.z }, t: (i * 0.37) % 1, speed: 1.1 + (i % 3) * 0.25, dir: i % 2 ? 1 : -1, hp: 60, down: 0, dead: 0 });
+}
 // aviões: o jatinho da família (pilotável) e os comerciais parados no pátio
 const JET_HOME = [196, 105, Math.PI / 2];
 const jet = new Plane(scene, 'jato', ...JET_HOME);
@@ -176,7 +185,7 @@ const crime = createCrime({
     save: () => save(), die: () => knockout(), shot: () => hand.kick(),
     dirtyMoney: () => city.state.dirty,
     launder: (lot, rate) => { city.state.dirty -= lot; money += Math.round(lot * rate); crime.gain(Math.round(lot / 100)); save(); },
-    hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com o Capo Salvatore', () => setTimeout(empire.callBoss)]],
+    hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Quadro de serviços (cargas e alvos)', () => setTimeout(empire.board)]],
   },
 });
 
@@ -362,15 +371,21 @@ function showMenu([title, options]) {
 }
 function airportMenu() {
   const p = player.mesh.position;
-  const at = [290, 2760].findIndex((x) => Math.hypot(p.x - x, p.z - 27) < 5);
+  const at = AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 6);
   if (player.car || at < 0) return null;
-  return [at ? 'Aeroporto de São Paulo' : 'Aeroporto do Rio', [[`Voo comercial para ${at ? 'o Rio' : 'São Paulo'} — R$ 200`, () => {
-    if (money < 200) return say('Dinheiro insuficiente', 1.5);
-    money -= 200; wanted = 0; closeMenu(); startTrip(at);
-  }], ...(empire.state.jet ? [] : [[`Comprar um jatinho na revenda — R$ ${JET.legal}`, () => {
+  const from = AIRPORTS[at];
+  const flights = AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).map(([to, i]) => {
+    const price = 100 + Math.round(Math.abs(to.x0 - from.x0) / 10) ;
+    return [`Voar para ${to.name} — R$ ${price}`, () => {
+      if (money < price) return say('Dinheiro insuficiente', 1.5);
+      money -= price; wanted = 0; closeMenu(); startTrip(at, i);
+    }];
+  });
+  if (!empire.state.jet) flights.push([`Comprar um jatinho na revenda — R$ ${JET.legal}`, () => {
     if (money < JET.legal) return say('Dinheiro insuficiente', 1.5);
     money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
-  }]])]];
+  }]);
+  return [`Aeroporto · ${from.name}`, flights];
 }
 function shopEffect(fx, spot) {
   const s = crime.state;
@@ -437,27 +452,32 @@ const empire = createEmpire({
 let trip = null;
 const airliner = buildPlane('comercial');
 airliner.visible = false; airliner.rotation.order = 'YXZ'; scene.add(airliner);
-function startTrip(from) {
-  trip = { from, t: 0, window: true };
+function startTrip(from, to) {
+  const a = AIRPORTS[from], b = AIRPORTS[to], dir = b.x0 > a.x0 ? 1 : -1, dist = Math.hypot(b.x0 - a.x0, b.z - a.z);
+  // decola alinhado com a pista, faz a curva no alto e pousa alinhado
+  const p0 = new THREE.Vector3(dir > 0 ? a.x0 + 10 : a.x1 - 10, 0, a.z), p3 = new THREE.Vector3(dir > 0 ? b.x1 - 30 : b.x0 + 30, 0, b.z), reach = Math.max(180, Math.abs(p3.x - p0.x) * 0.4);
+  const curve = new THREE.CubicBezierCurve3(p0, p0.clone().setX(p0.x + dir * reach), p3.clone().setX(p3.x - dir * reach), p3);
+  trip = { to, t: 0, window: true, curve, time: THREE.MathUtils.clamp(dist / 90, 18, 45) };
   airliner.visible = true; player.mesh.visible = false;
-  say('Boa viagem! V troca a vista · E pula o voo', 4);
+  say(`Voo para ${b.name}. V troca a vista · E pula`, 4);
 }
 function endTrip() {
   if (!trip) return;
-  const at = trip.from;
+  const to = AIRPORTS[trip.to];
   trip = null; airliner.visible = false; airliner.userData.seat.visible = false; airliner.userData.ports.visible = true;
-  player.mesh.visible = true; player.mesh.position.set(at ? 290 : 2760, 0, 24); first = true;
-  say(at ? 'Bem-vindo ao Rio' : 'Bem-vindo a São Paulo', 2.5);
+  player.mesh.visible = true; player.mesh.position.set(to.board[0], 0, to.board[1] - 1); first = true;
+  say(`Chegada: ${to.name}`, 2.5);
 }
 function updateTrip(dt) {
-  trip.t += dt / 34;
+  trip.t += dt / trip.time;
   if (trip.t >= 1) return endTrip();
-  const ease = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), t = trip.t, back = trip.from === 1;
-  const along = t * t * (3 - 2 * t), x = back ? 2880 - along * 2660 : 220 + along * 2660;
-  const height = (u) => 110 * (ease(0.14, 0.38, u) - ease(0.66, 0.93, u));
-  airliner.position.set(x, height(t), 105);
-  airliner.rotation.set(-THREE.MathUtils.clamp((height(t + 0.01) - height(t)) * 0.035, -0.16, 0.2), back ? -Math.PI / 2 : Math.PI / 2, 0);
-  player.mesh.position.set(x, 0, 105);
+  const ease = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b), t = trip.t, u = t * t * (3 - 2 * t);
+  const height = (v) => 110 * (ease(0.14, 0.38, v) - ease(0.66, 0.93, v));
+  trip.curve.getPoint(u, airliner.position);
+  const ahead = trip.curve.getTangent(u);
+  airliner.position.y = height(t);
+  airliner.rotation.set(-THREE.MathUtils.clamp((height(t + 0.01) - height(t)) * 0.035, -0.16, 0.2), Math.atan2(ahead.x, ahead.z), 0);
+  player.mesh.position.set(airliner.position.x, 0, airliner.position.z);
 }
 function tripCamera() {
   const u = airliner.userData, win = trip.window;
@@ -492,7 +512,8 @@ const mapPoints = () => [
   ...city.places.map((q) => ({ type: q.id === 'arma' ? 'arma' : q.id === 'carros' ? 'carro' : 'servico', x: q.x, z: q.z, label: q.label.split(' ·')[0] })),
   ...HQS.map(([x, z]) => ({ type: 'sede', x, z, label: 'Sede Montenegro' })),
   ...BUSINESSES.map((b, i) => ({ type: 'empresa', x: b.x, z: b.z, label: b.name + (crime.state.owned.has(i) ? ' ✓' : '') })),
-  { type: 'aero', x: 290, z: 27, label: 'Aeroporto do Rio' }, { type: 'aero', x: 2760, z: 27, label: 'Aeroporto de São Paulo' },
+  ...AIRPORTS.map((a) => ({ type: 'aero', x: a.board[0], z: a.board[1], label: `Aeroporto de ${a.name}` })),
+  { type: 'missao', x: 3175, z: 360, label: 'Porto de Santos' },
   ...cards.filter((c, i) => !found.has(i)).map((c) => ({ type: 'cartao', x: c.position.x, z: c.position.z, label: 'Cartão-postal' })),
   ...(marker.visible ? [{ type: 'missao', x: marker.position.x, z: marker.position.z, label: 'Objetivo' }] : []),
 ];
@@ -836,7 +857,7 @@ function updateWeather(dt, pos) {
   dusk += (duskWanted - dusk) * Math.min(1, dt * 1.6);
   if (Math.abs(duskWanted - dusk) < 0.005) dusk = duskWanted;
   sky.uniforms.dusk.value = dusk;
-  const k = THREE.MathUtils.clamp((pos.x - 2500) / 350, 0, 1);
+  const k = THREE.MathUtils.clamp((pos.x - 2500) / 350, 0, 1) * THREE.MathUtils.clamp((3900 - pos.x) / 350, 0, 1) * THREE.MathUtils.clamp((300 - pos.z) / 80, 0, 1);      // garoa só em São Paulo
   scene.fog.color.lerpColors(HAZE_RIO, HAZE_SP, k);
   sky.uniforms.overcast.value = k;
   sky.mesh.position.copy(camera.position);
@@ -914,7 +935,9 @@ function updateStreet(pos) {
   const near = (list, v) => list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best] - v) ? i : best), 0);
   const town = TOWNS.find((t) => pos.x > t.x0 - 10 && pos.x < t.x1 + 10);
   let name, area;
-  if (town) [name, area] = ['Av. Central', town.name];
+  if (pos.x > 3440) [name, area] = pos.x > 4440 ? ['Calle del Mercado', 'Santa Rosa · Bolívia'] : ['Rodovia do Oeste', pos.x > 3950 ? 'Bolívia' : 'Brasil'];
+  else if (pos.z > 222 && pos.x > 2850) [name, area] = ['Av. do Cais', 'Porto de Santos'];
+  else if (town) [name, area] = ['Av. Central', town.name];
   else if (pos.x > 205 && pos.x < 370 && pos.z < -50 && pos.z > -112) [name, area] = ['R. da Esperança', 'Morro da Esperança · Rio'];
   else if (pos.x > 470 && pos.x < 680 && pos.z > 0 && pos.z < 140) [name, area] = ['Al. das Palmeiras', 'Condomínio Jardim Montenegro'];
   else if (pos.z < -135 && pos.x > -82 && pos.x < 160) [name, area] = ['R. Aurora', 'Vila Aurora · Rio de Janeiro'];
@@ -932,6 +955,8 @@ function updateStreet(pos) {
 function placeName(x, z) {
   const t = TOWNS.find((t) => x > t.x0 - 10 && x < t.x1 + 10);
   if (t) return t.name;
+  if (x > 3440) return x > 4440 ? 'Santa Rosa · Bolívia' : x > 3950 ? 'Bolívia · rodovia' : 'Rodovia do Oeste';
+  if (z > 222 && x > 2850) return 'Santos';
   if (x > 205 && x < 370 && z < -50 && z > -112) return 'Morro da Esperança · Rio';
   if (x > 470 && x < 680 && z > 0 && z < 140) return 'Jardim Montenegro';
   if (x < 250) return x < -225 ? 'Porto' : z < -135 && x > -80 ? 'Vila Aurora · Rio' : 'Rio de Janeiro';
@@ -1061,4 +1086,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { SKY, skyUniforms, SUN_DIR, DUSK_DIR } from './sky.js';
 
-export function makeSea(normals) {
+export function makeSea(normals, at = { shore: 169, x: -100, z0: 168, width: 1000, depth: 262 }) {
   normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
-  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...skyUniforms(), normals: { value: normals }, dayDir: { value: SUN_DIR } };
+  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...skyUniforms(), normals: { value: normals }, shore: { value: at.shore }, dayDir: { value: SUN_DIR } };
   const mat = new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: true,
     vertexShader: `
@@ -18,7 +18,7 @@ export function makeSea(normals) {
       }`,
     fragmentShader: `${SKY}
       #include <fog_pars_fragment>
-      uniform sampler2D normals; uniform vec3 dayDir; varying vec3 w;
+      uniform sampler2D normals; uniform vec3 dayDir; uniform float shore; varying vec3 w;
       // rede de espuma: bordas de células que se mexem
       float lace(vec2 p){
         vec2 i = floor(p), f = fract(p); float a = 8., b = 8.;
@@ -31,7 +31,7 @@ export function makeSea(normals) {
         return 1. - smoothstep(.02, .22, b - a);
       }
       void main(){
-        float d = w.z - 169. + sin(w.x / 7.) * .9 + sin(w.x / 2.3 + time * .6) * .3;      // distância da areia
+        float d = w.z - shore + sin(w.x / 7.) * .9 + sin(w.x / 2.3 + time * .6) * .3;      // distância da areia
         if (d < -.6) discard;
         vec2 n1 = texture2D(normals, w.xz / 19. + vec2(time * .012, time * .021)).xy * 2. - 1.;
         vec2 n2 = texture2D(normals, w.xz / 6.3 - vec2(time * .018, -time * .009)).xy * 2. - 1.;
@@ -70,7 +70,7 @@ export function makeSea(normals) {
         #include <fog_fragment>
       }`,
   });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 262).rotateX(-Math.PI / 2), mat);
-  sea.position.set(-100, 0.24, 299);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(at.width, at.depth).rotateX(-Math.PI / 2), mat);
+  sea.position.set(at.x, 0.24, at.z0 + at.depth / 2);
   return sea;
 }

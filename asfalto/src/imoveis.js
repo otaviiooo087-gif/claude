@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { solids, roads, nodes } from './world.js';
+import { solids, roads, gpsLink } from './world.js';
 
 const DAY_SECONDS = 720, WEEK = 7;
 // style: cor das paredes, do piso e do telhado; bills = água + luz + internet por semana
@@ -18,13 +18,13 @@ export const PROPERTIES = [
 export const CONDO = { x0: 470, x1: 680, z0: 14, z1: 134, gate: 575 };
 
 const mats = new Map();
-const mat = (color, o) => {
+export const mat = (color, o) => {
   const key = color + JSON.stringify(o || '');
   if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o }));
   return mats.get(key);
 };
 // caixas agrupadas por material, para poucos desenhos por casa
-function batch() {
+export function batch() {
   const lists = new Map();
   return {
     box(x, y, z, w, h, d, color, o, r = 0) {
@@ -39,7 +39,7 @@ function batch() {
     },
   };
 }
-const block = (x0, z0, x1, z1) => { const s = { x0, x1, z0, z1 }; solids.push(s); return s; };
+export const block = (x0, z0, x1, z1) => { const s = { x0, x1, z0, z1 }; solids.push(s); return s; };
 const glass = { transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.6 }, shine = { emissive: '#ffd9a0', emissiveIntensity: 0.5 };
 
 function floorMat(color, w, d) {
@@ -54,7 +54,7 @@ function floorMat(color, w, d) {
   return new THREE.MeshStandardMaterial({ map, roughness: 0.45 });
 }
 
-function sign(text, sub) {
+export function sign(text, sub) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 144;
   const g = c.getContext('2d');
   g.fillStyle = '#10161de6'; g.fillRect(0, 0, 512, 144); g.fillStyle = '#ffd23f'; g.textAlign = 'center';
@@ -164,10 +164,7 @@ function buildSuburb(scene) {
   for (let x = 222; x < 364; x += 24) { b.box(x, 3.4, -84.2, 0.22, 6.8, 0.22, '#8f8a80'); b.box(x + 12, 6.3, -84.2, 24, 0.03, 0.03, '#111111'); }
   const name = sign('MORRO DA ESPERANÇA', 'onde tudo começou'); name.scale.set(7, 2, 1); name.position.set(216, 6, -78); scene.add(name);
   scene.add(b.into(new THREE.Group()));
-  const near = nodes.reduce((a, n) => (Math.hypot(n.x - 212, n.z + 40) < Math.hypot(a.x - 212, a.z + 40) ? n : a));
-  const chain = [{ x: 212, z: -40, next: [] }, { x: 212, z: -80, next: [] }, { x: 340, z: -80, next: [] }];
-  nodes.push(...chain);
-  for (const [p, q] of [[near, chain[0]], [chain[0], chain[1]], [chain[1], chain[2]]]) { p.next.push(q); q.next.push(p); }
+  gpsLink([[212, -40], [212, -80], [340, -80]]);
 }
 
 // condomínio fechado: muro, portaria, rua interna e arborização
@@ -196,10 +193,7 @@ function buildCondo(scene) {
   const name = sign('CONDOMÍNIO JARDIM MONTENEGRO', 'portaria 24 h'); name.scale.set(9, 2.5, 1); name.position.set(gate, 6, z0); scene.add(name);
   scene.add(b.into(new THREE.Group()));
   // entrada no traçado das ruas, para o GPS
-  const near = nodes.reduce((a, n) => (Math.hypot(n.x - gate, n.z + 40) < Math.hypot(a.x - gate, a.z + 40) ? n : a));
-  const chain = [{ x: gate, z: -40, next: [] }, { x: gate, z: 70, next: [] }];
-  nodes.push(...chain);
-  for (const [p, q] of [[near, chain[0]], [chain[0], chain[1]]]) { p.next.push(q); q.next.push(p); }
+  gpsLink([[gate, -40], [gate, 70]]);
 }
 
 export function createHomes({ scene, player, say, beep, closeMenu, api }) {

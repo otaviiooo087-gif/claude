@@ -17,6 +17,16 @@ export const SP_X = [2950, 3025, 3100, 3175, 3250, 3325, 3400], SP_Z = [-120, -4
 export const solids = [];   // caixas com colisão
 export const roads = [];    // retângulos de asfalto (para o minimapa)
 export const nodes = [];    // cruzamentos: {x, z, next:[nós]}
+export const gpsNodes = [];   // ruas fora das cidades: só o GPS usa
+// liga uma sequência de pontos ao cruzamento mais próximo do primeiro
+export function gpsLink(points) {
+  const all = [...nodes, ...gpsNodes], near = (x, z) => all.reduce((a, n) => (Math.hypot(n.x - x, n.z - z) < Math.hypot(a.x - x, a.z - z) ? n : a));
+  let last = near(...points[0]);
+  for (const [x, z] of points) {
+    const n = { x, z, next: [], gps: [last] };
+    (last.gps ||= []).push(n); gpsNodes.push(n); last = n;
+  }
+}
 
 let seed = 7;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -57,7 +67,7 @@ function slope(x0, x1, z0, z1) {
   }
 }
 // morro de granito com mata nas encostas, no perfil dos morros cariocas
-function mountain(x, z, r, h, y = -4) {
+export function mountain(x, z, r, h, y = -4) {
   const geo = new THREE.SphereGeometry(1, 72, 44, 0, Math.PI * 2, 0, Math.PI / 2);
   const p = geo.attributes.position, seedA = rnd() * 9, seedB = rnd() * 9;
   const bump = (a, t) => Math.sin(a * 3 + seedA + t * 5) * 0.5 + Math.sin(a * 7 - t * 11 + seedB) * 0.28 + Math.sin(a * 17 + t * 23) * 0.12;
@@ -419,8 +429,13 @@ function buildSP() {
       building(x + sx * w / 4, z + sz * d / 4, w / 2 - 5, 18 + rnd() * (j === 1 ? 60 : 34), d / 2 - 5,
         pick(['#c3cbd9', '#e4e8ec', '#9aa3ab', '#d6b59a', '#ffffff']), 'tower');
   });
-  for (let x = 2920; x <= 3420; x += 40) for (const z of [-148, 228]) box(x, z, 30, 21.6 + rnd() * 45, 14, '#9aa3ad', 0, 'tower');
-  solid(3175, -148, 540, 14); solid(3175, 228, 540, 14); solid(3428, 40, 6, 390);
+  for (let x = 2920; x <= 3420; x += 40) for (const z of [-148, 228]) {
+    const h = 21.6 + rnd() * 45;
+    if (z < 0 || (Math.abs(x - 3175) > 30 && Math.abs(x - 2960) > 30)) box(x, z, 30, h, 14, '#9aa3ad', 0, 'tower');
+  }
+  solid(3175, -148, 540, 14);
+  for (const [x0, x1] of [[2905, 2945], [2975, 3145], [3205, 3445]]) solid((x0 + x1) / 2, 228, x1 - x0, 14);      // saídas para Santos
+  solid(3428, -62, 6, 186); solid(3428, 142, 6, 186);                                                             // saída para o oeste
   gate(3325, -110); gate(3325, -10);
 }
 
