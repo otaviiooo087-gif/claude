@@ -208,7 +208,7 @@ export function collide(p, r) {
     }
     hit = true;
   }
-  p.x = Math.max(-345, Math.min(p.x, 4850));
+  p.x = Math.max(-345, Math.min(p.x, 5600));
   const onPier = Math.abs(p.x - PIER.x) < PIER.half;
   p.z = Math.max(-232, Math.min(p.z, p.x > 2890 && p.x < 3450 ? 430 : p.x >= 200 ? 218 : onPier ? PIER.end : 168));
   return hit;

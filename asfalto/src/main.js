@@ -20,6 +20,7 @@ import { createEvents } from './eventos.js';
 import { STYLE_NAMES } from './carros.js';
 import { createCockpit } from './painel.js';
 import { createConvoy } from './comboio.js';
+import { buildCayman } from './cayman.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -27,7 +28,7 @@ import { createImpacts } from './impacto.js';
 import { sitters, VILA } from './vila.js';
 import { TOWNS } from './cidades.js';
 import { createCity } from './cidade.js';
-import { createCrime, TURFS, RANKS, BUSINESSES, ARMORIES, HQS } from './crime.js';
+import { createCrime, TURFS, RANKS, BUSINESSES, ARMORIES, HQS, REGIONS, perks } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -379,6 +380,7 @@ function press(code) {
     if (code === 'KeyE') trip.t = Math.max(trip.t, 0.999);
     return;
   }
+  if (code === 'KeyB') return bribe();
   if (code === 'KeyV') { firstPerson = !firstPerson; return say(firstPerson ? 'Visão em primeira pessoa' : 'Visão de trás', 1.2); }
   if (impacts.fallen && (code === 'KeyE' || code === 'KeyP' || code === 'KeyG')) return;
   if (code === 'KeyE') interact();
@@ -390,7 +392,7 @@ function press(code) {
     else {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
-        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)],
+        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)],
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
     }
@@ -425,7 +427,7 @@ function airportMenu() {
   const at = hall >= 0 ? publics[hall].airport : AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 9);
   if (player.car || at < 0) return null;
   const from = AIRPORTS[at];
-  const flights = AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).map(([to, i]) => {
+  const flights = AIRPORTS.map((to, i) => [to, i]).filter(([to, i]) => i !== at && !to.private && !from.private).map(([to, i]) => {
     const price = 100 + Math.round(Math.abs(to.x0 - from.x0) / 10) ;
     return [`Voar para ${to.name} — R$ ${price}`, () => {
       if (money < price) return say('Dinheiro insuficiente', 1.5);
@@ -511,6 +513,44 @@ function driveChauffeur(dt) {
   parked.push(new Vehicle(scene, 'car', x, z, Math.PI / 2, paints[i % paints.length], STYLE_NAMES[(i * 3) % STYLE_NAMES.length]));
 });
 const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), style: () => rankCar(crime.rank())?.style || 'sedan' } });
+const cayman = buildCayman(scene);
+function caymanMenu() {
+  const p = player.mesh.position;
+  if (Math.hypot(p.x - cayman.door[0], p.z - cayman.door[1]) > 6) return null;
+  return ['Fortaleza Montenegro', [
+    ['Descansar no castelo', () => { closeMenu(); crime.state.hp = 100; player.boost = 0; say('Você descansou na fortaleza', 2.5); save(); }],
+    ['Chamar meu carro', () => { closeMenu(); callCar(); }],
+    ['Ver o poder da Família', () => setTimeout(powerMenu)],
+  ]];
+}
+// ---------- painel de poder e domínio de áreas ----------
+function powerMenu() {
+  const pw = crime.power(), bonus = perks(crime.level()), turf = crime.state.turf;
+  const line = (text) => [text, () => {}];
+  showMenu([`Poder · ${crime.rankName()}`, [
+    line(`Influência ${pw.influence} · Força ${pw.force} · Renda R$ ${crime.earnings()} a cada 30s`),
+    line(`Próximo: ${pw.next.name} (faltam ${pw.next.need} de respeito)`),
+    line(`Bônus: renda +${Math.round((bonus.income - 1) * 100)}% · serviços +${Math.round((bonus.job - 1) * 100)}% · suborno −${Math.round(bonus.bribe * 100)}%`),
+    ...REGIONS.map((r) => line(`${crime.holds(r) ? '♛ DOMINADA' : 'Região'} ${r.name}: ${r.turfs.filter((i) => turf.has(i)).length}/${r.turfs.length} áreas${crime.holds(r) ? ' · renda em dobro' : ''}`)),
+    ['Invadir um território', () => setTimeout(invadeMenu)],
+  ]]);
+  openAt.sticky = true;
+}
+// ---------- suborno (mecânica de jogo) ----------
+const bribePrice = () => Math.round(700 * wanted * wanted * (1 - perks(crime.level()).bribe));
+function bribe() {
+  if (!wanted || trip) return;
+  const price = bribePrice();
+  if (money + city.state.dirty < price) return say(`O suborno custa R$ ${price}: dinheiro insuficiente`, 2.5);
+  const dirty = Math.min(city.state.dirty, price);              // gasta primeiro o dinheiro sujo
+  city.state.dirty -= dirty; money -= price - dirty; wanted = 0; caught = 0; calm = 0;
+  say(`Suborno aceito: R$ ${price}. A polícia "não viu nada"`, 3); beep(700); save();
+}
+const bribeButton = document.createElement('button');
+bribeButton.id = 'bribe';
+bribeButton.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:6;display:none;padding:9px 16px;border:0;border-radius:20px;background:#1c6b3ae6;color:#fff;font:700 14px system-ui;cursor:pointer';
+bribeButton.onclick = () => { bribeButton.blur(); bribe(); };
+document.body.append(bribeButton);
 const events = createEvents({ scene, player, say, api: {
   nodes: () => nodes, pay: (n) => (money += n), gain: (n) => crime.gain(n), respect: () => crime.state.respect,
   spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n), boom: () => shotSound(2, 0.25),
@@ -551,7 +591,8 @@ function crewMenu() {
 function invadeMenu() {
   if (crime.rank() < 2) return say(`Invasão é para ${RANKS[2].name} ou mais`, 3);
   const open = TURFS.map((t, i) => [t, i]).filter(([, i]) => !crime.state.turf.has(i));
-  showMenu([open.length ? 'Invadir território' : 'Todos os territórios já são seus', open.map(([t]) => [`${t.name} · ${t.men} rivais`, () => {
+  showMenu([open.length ? 'Invadir território' : 'Todos os territórios já são seus', open.map(([t]) => [`${(t.rank || 0) > crime.rank() ? `🔒 ${RANKS[t.rank].name} · ` : ''}${t.name} · ${t.men} rivais`, () => {
+    if ((t.rank || 0) > crime.rank()) return say(`Área para ${RANKS[t.rank].name} ou mais`, 2.5);
     closeMenu();
     const n = crime.reinforce();
     empire.setWaypoint({ x: t.x, z: t.z, label: t.name });
@@ -611,7 +652,7 @@ function stationMenu() {
       money -= wanted * 800; wanted = 0; closeMenu(); say('Ficha limpa', 2); save();
     }]] : [])]];
 }
-const placeMenu = () => (player.car ? null : stationMenu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
+const placeMenu = () => (player.car ? null : stationMenu() || caymanMenu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
@@ -628,7 +669,7 @@ const empire = createEmpire({
   showMenu: (m) => { showMenu(m); openAt.sticky = true; },
   api: {
     money: () => money, pay: (n) => (money += n), save: () => save(), rank: () => crime.rank(), gain: (n) => crime.gain(n),
-    dirty: (n) => (city.state.dirty += n), dirtyMoney: () => city.state.dirty, owned: () => crime.state.owned,
+    dirty: (n) => (city.state.dirty += Math.round(n * perks(crime.level()).job)), dirtyMoney: () => city.state.dirty, owned: () => crime.state.owned,
     wanted: () => wanted, addWanted: (n) => addWanted(n), spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n),
     landed: () => player.car?.kind === 'plane' && player.car.alt < 0.5,
     outfit: (o) => setOutfit(o), decline: () => startMission(MISSIONS.length), free: () => !impacts.fallen && !trip && !openAt,
@@ -896,6 +937,10 @@ function updatePeople(dt) {
 }
 
 function updatePolice(dt, pos) {
+  if (cayman.inside(pos.x, pos.z)) { wanted = 0; caught = 0; if (crime.state.hp < 100) crime.state.hp = Math.min(100, crime.state.hp + dt * 4); }  // lá a polícia não entra
+  const show = wanted && !trip ? 'block' : 'none', label = show === 'block' ? `💵 Subornar a polícia — R$ ${bribePrice()} (B)` : '';
+  if (bribeButton.style.display !== show) bribeButton.style.display = show;
+  if (bribeButton.textContent !== label) bribeButton.textContent = label;
   const fleet = Math.min(3, Math.ceil(wanted / 2));
   while (cops.length < fleet) {
     const spawn = nodes.map((n) => [Math.abs(Math.hypot(n.x - pos.x, n.z - pos.z) - 130), n]).sort((a, b) => a[0] - b[0])[cops.length][1];
@@ -1176,7 +1221,8 @@ function updateStreet(pos) {
   const near = (list, v) => list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best] - v) ? i : best), 0);
   const town = TOWNS.find((t) => pos.x > t.x0 - 10 && pos.x < t.x1 + 10);
   let name, area;
-  if (pos.x > 3440) [name, area] = pos.x > 4440 ? ['Calle del Mercado', 'Santa Rosa · Bolívia'] : ['Rodovia do Oeste', pos.x > 3950 ? 'Bolívia' : 'Brasil'];
+  if (pos.x > 5000) [name, area] = ['Fortaleza Montenegro', 'Ilhas Cayman'];
+  else if (pos.x > 3440) [name, area] = pos.x > 4440 ? ['Calle del Mercado', 'Santa Rosa · Bolívia'] : ['Rodovia do Oeste', pos.x > 3950 ? 'Bolívia' : 'Brasil'];
   else if (pos.z > 222 && pos.x > 2850) [name, area] = ['Av. do Cais', 'Porto de Santos'];
   else if (town) [name, area] = ['Av. Central', town.name];
   else if (pos.x > 205 && pos.x < 370 && pos.z < -50 && pos.z > -112) [name, area] = ['R. da Esperança', 'Morro da Esperança · Rio'];
@@ -1196,6 +1242,7 @@ function updateStreet(pos) {
 function placeName(x, z) {
   const t = TOWNS.find((t) => x > t.x0 - 10 && x < t.x1 + 10);
   if (t) return t.name;
+  if (x > 5000) return 'Ilhas Cayman';
   if (x > 3440) return x > 4440 ? 'Santa Rosa · Bolívia' : x > 3950 ? 'Bolívia · rodovia' : 'Rodovia do Oeste';
   if (z > 222 && x > 2850) return 'Santos';
   if (x > 205 && x < 370 && z < -50 && z > -112) return 'Morro da Esperança · Rio';
@@ -1338,5 +1385,5 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
 $('start').classList.add('ready');   // tudo montado: libera os botões

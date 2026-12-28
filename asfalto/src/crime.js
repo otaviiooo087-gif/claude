@@ -19,6 +19,15 @@ export const WEAPONS = [
 export const RANKS = [
   { name: 'Entregador', at: 0, crew: 0 }, { name: 'Soldado', at: 200, crew: 1 }, { name: 'Capitão', at: 800, crew: 2 },
   { name: 'Chefe de Área', at: 1800, crew: 3 }, { name: 'Subchefe', at: 3200, crew: 4 }, { name: 'Chefão', at: 5000, crew: 6 },
+  { name: 'Conselheiro', at: 9000, crew: 7 }, { name: 'Capo Regional', at: 15000, crew: 7 }, { name: 'Capo Nacional', at: 25000, crew: 8 },
+  { name: 'Embaixador', at: 40000, crew: 8 }, { name: 'Don', at: 60000, crew: 9 }, { name: 'Don Mundial', at: 100000, crew: 10 },
+];
+const ENDLESS = 50000;                                  // depois de Don Mundial, um nível a cada tanto de respeito
+// o que o nível dá: renda, pagamento de serviço, desconto no suborno e mesada
+export const perks = (level) => ({ income: 1 + 0.15 * level, job: 1 + 0.08 * level, bribe: Math.min(0.7, 0.07 * level), stipend: level * level * 20 });
+export const REGIONS = [
+  { name: 'Rio', turfs: [0, 1, 2] }, { name: 'São Paulo', turfs: [3, 4] }, { name: 'Litoral', turfs: [5] },
+  { name: 'Interior', turfs: [6, 7] }, { name: 'Fronteira', turfs: [8, 9] },
 ];
 export const BUSINESSES = [
   { name: 'Lanchonete', x: -37, z: 32, price: 1500, rank: 0 },
@@ -36,6 +45,10 @@ export const TURFS = [
   { name: 'Bairro Oriental', x: 3325, z: -40, r: 40, men: 6, gang: '#5c6370' },
   { name: 'Estádio Paulistano', x: 3137, z: 120, r: 36, men: 7, gang: '#5c6370' },
   { name: 'Porto de Santos', x: 3300, z: 372, r: 40, men: 7, gang: '#7a1f1f' },
+  { name: 'Vila Industrial de Taubaté', x: 1100, z: 85, r: 34, men: 7, gang: '#7a1f1f', rank: 3, income: 300 },
+  { name: 'Mercadão de Campo Grande', x: 3720, z: 105, r: 36, men: 8, gang: '#2f4a3a', rank: 5, income: 500 },
+  { name: 'Feira de Ciudad Guaraní', x: 4200, z: 112, r: 36, men: 9, gang: '#2f4a3a', rank: 6, income: 700 },
+  { name: 'Santa Rosa', x: 4620, z: 60, r: 40, men: 10, gang: '#3a2f1f', rank: 7, income: 1000 },
 ];
 export const ARMORIES = [[-112, 32], [2987, 32]], HQS = [[-37, 48], [3062, -48]];
 const INCOME_EVERY = 30;
@@ -121,10 +134,24 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
 
   function gain(n) {
     const before = rank();
+    const old = level();
     s.respect += n;
-    if (rank() > before) { say(`Promovido a ${RANKS[rank()].name}!`, 3); beep(1100); }
+    if (level() > old) { say(`Promovido a ${rankName()}! Renda +${Math.round((perks(level()).income - 1) * 100)}%`, 3.5); beep(1100); }
+    if (rank() > before && rank() > 5) while (s.crew < RANKS[rank()].crew) { s.crew++; hire(); }
   }
   const rank = () => RANKS.reduce((r, x, i) => (s.respect >= x.at ? i : r), 0);
+  const top = RANKS.length - 1;
+  const level = () => rank() + (rank() === top ? Math.floor((s.respect - RANKS[top].at) / ENDLESS) : 0);
+  const rankName = () => (level() > top ? `Don Mundial · nível ${level() - top + 1}` : RANKS[rank()].name);
+  const holds = (region) => region.turfs.every((i) => s.turf.has(i));
+  const turfIncome = (i) => (TURFS[i].income || 200) * (REGIONS.some((r) => r.turfs.includes(i) && holds(r)) ? 2 : 1);
+  const earnings = () => Math.round(([...s.owned].reduce((a, i) => a + BUSINESSES[i].price * 0.05, 0) + [...s.turf].reduce((a, i) => a + turfIncome(i), 0)) * perks(level()).income + perks(level()).stipend);
+  // painel de poder: tudo que o nível e os territórios somam
+  const power = () => ({
+    influence: s.turf.size * 40 + s.owned.size * 15 + level() * 60 + REGIONS.filter(holds).length * 100,
+    force: s.crew * 10 + s.turf.size * 15 + level() * 25,
+    next: rank() < top ? { name: RANKS[rank() + 1].name, need: RANKS[rank() + 1].at - s.respect } : { name: `Don Mundial · nível ${level() - top + 2}`, need: ENDLESS - ((s.respect - RANKS[top].at) % ENDLESS) },
+  });
 
   // mira assistida: o alvo mais à frente e à vista
   function pick(w, from, h) {
@@ -307,7 +334,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     // territórios
     TURFS.forEach((t, i) => {
       const d = Math.hypot(pos.x - t.x, pos.z - t.z);
-      if (!s.turf.has(i) && activeTurf < 0 && d < t.r) {
+      if (!s.turf.has(i) && activeTurf < 0 && d < t.r && rank() >= (t.rank || 0)) {
         activeTurf = i; say(`Área rival: ${t.name}`, 2);
         for (let k = 0; k < t.men; k++) {
           const a = (k / t.men) * Math.PI * 2;
@@ -340,7 +367,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     income += dt;
     if (income >= INCOME_EVERY) {
       income = 0;
-      const total = [...s.owned].reduce((a, i) => a + Math.round(BUSINESSES[i].price * 0.05), 0) + s.turf.size * 200;
+      const total = earnings();
       if (total) { api.pay(total); say(`Faturamento: +R$ ${total}`, 2); }
     }
   }
@@ -365,7 +392,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (HQS.some(([x, z]) => near(x, z))) {
       const extra = api.hq?.() || [];
       const r = rank(), nextRank = RANKS[r + 1];
-      return [`Sede da Família · ${RANKS[r].name}${nextRank ? ` (${s.respect}/${nextRank.at} respeito)` : ''}`, [
+      return [`Sede da Família · ${rankName()}${nextRank ? ` (${s.respect}/${nextRank.at} respeito)` : ''}`, [
         [`Recrutar capanga (${s.crew}/${RANKS[r].crew}) — R$ 500`, () => (s.crew < RANKS[r].crew ? buy(500, () => { s.crew++; hire(); }) : say('Suba de cargo para ter mais capangas', 2))],
         ['Descansar e curar — R$ 100', () => buy(100, () => (s.hp = 100))],
         ...extra,
@@ -375,7 +402,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (i < 0) return null;
     const b = BUSINESSES[i], gainText = `rende R$ ${Math.round(b.price * 0.05)} a cada ${INCOME_EVERY}s`;
     if (s.owned.has(i)) {
-      const dirty = api.dirtyMoney(), rate = 0.7 + rank() * 0.04, lot = Math.min(dirty, Math.round(b.price * 1.2));
+      const dirty = api.dirtyMoney(), rate = Math.min(0.95, 0.7 + rank() * 0.04), lot = Math.min(dirty, Math.round(b.price * 1.2));
       return [`${b.name} é sua: ${gainText}`, dirty ? [[`Lavar R$ ${lot} aqui (entra R$ ${Math.round(lot * rate)} limpo)`, () => { api.launder(lot, rate); beep(700); say(`Lavado: +R$ ${Math.round(lot * rate)}`, 2); closeMenu(); }]] : []];
     }
     if (rank() < b.rank) return [`${b.name}: exige o cargo de ${RANKS[b.rank].name}`, []];
@@ -396,7 +423,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     // manda um capanga fazer algo; back() roda quando ele voltar
     send(seconds, back) { const c = crew.find((q) => !q.dead && q.away === undefined); if (!c) return false; c.away = seconds; c.back = back; return true; },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
-    state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank,
+    state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
     switchWeapon() {
       const have = Object.keys(s.ammo).map(Number).sort();
       if (!have.length) return say('Compre uma arma na armaria', 1.5);
@@ -411,7 +438,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     bossDead: () => bossDown,
     hud() {
       const w = WEAPONS[s.weapon];
-      return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${s.ammo[s.weapon]}` : 'Desarmado'}<br>${RANKS[rank()].name}${s.crew ? ` · capangas ${s.crew}` : ''}`;
+      return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${s.ammo[s.weapon]}` : 'Desarmado'}<br>${rankName()}${s.crew ? ` · capangas ${s.crew}` : ''}`;
     },
     data: () => ({ ammo: s.ammo, weapon: s.weapon, armor: s.armor, respect: s.respect, owned: [...s.owned], turf: [...s.turf], crew: s.crew }),
     restore(d = {}) {

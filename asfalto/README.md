@@ -63,3 +63,9 @@ O menu do celular da Família liga e desliga a escolta.
 ## Carro da Família
 Cada patente alta tem o seu: Sedã do Capitão, Serrano do Chefe de Área, Imperial do Subchefe e a limusine Soberano do Chefão.
 Perto dele, aperte E e escolha entre dirigir ou ir com o motorista. No celular da Família, "Chamar meu carro" traz o carro até você.
+
+## Patentes, territórios, suborno e Cayman
+Acima de Chefão: Conselheiro, Capo Regional, Capo Nacional, Embaixador, Don e Don Mundial, com níveis sem fim depois.
+Cada nível aumenta a renda e o pagamento dos serviços e barateia o suborno. Dominar todas as áreas de uma região dobra a renda dela.
+Celular da Família → "Poder e territórios". Procurado? Botão "Subornar a polícia" (ou B).
+Ilhas Cayman: fortaleza com pista própria, só de jatinho; a polícia não entra.

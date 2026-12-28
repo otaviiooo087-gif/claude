@@ -14,6 +14,7 @@ export const AIRPORTS = [
   { id: 'bolivia', name: 'Bolívia', x0: 4520, x1: 4800, z: 160, board: [4620, 134] },
   { id: 'cgr', name: 'Campo Grande', x0: 3560, x1: 3790, z: 190, board: [3640, 166] },
   { id: 'paraguai', name: 'Paraguai', x0: 4050, x1: 4290, z: 196, board: [4180, 172] },
+  { id: 'cayman', name: 'Ilhas Cayman', x0: 5180, x1: 5460, z: 130, board: [5250, 104], private: true },  // só de jatinho
 ];
 
 // chão com grão, manchas e pedrinhas, para não ficar uma cor chapada

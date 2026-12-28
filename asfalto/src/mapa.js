@@ -6,7 +6,7 @@ const ICONS = {
 };
 const AREAS = [['RIO DE JANEIRO', -75, -5, 30], ['Vila Aurora', 38, -180, 17], ['Morro da Esperança', 290, -120, 17], ['Orla', -80, 152, 17], ['Porto', -262, 92, 17], ['Favela do Morro', -250, -118, 15],
   ['Jardim Montenegro', 575, 48, 17], ['Resende', 820, -95, 22], ['Aparecida', 1500, -125, 22], ['São José dos Campos', 2190, -95, 22], ['VIA DUTRA', 1150, -58, 18], ['SÃO PAULO', 3175, 40, 30], ['Porto de Santos', 3200, 420, 22], ['FRONTEIRA', 3950, -10, 16], ['BOLÍVIA', 4620, -90, 30], ['Santa Rosa', 4620, 120, 17],
-  ['Taubaté', 1160, -10, 20], ['Campo Grande', 3720, 110, 18], ['PARAGUAI', 4200, 130, 20]];
+  ['Taubaté', 1160, -10, 20], ['Campo Grande', 3720, 110, 18], ['PARAGUAI', 4200, 130, 20], ['ILHAS CAYMAN', 5320, -170, 24], ['Fortaleza', 5320, -40, 17]];
 
 export function createMap({ canvas, roads, points, player, route, onPick }) {
   const g = canvas.getContext('2d'), view = { x: -40, z: 0, s: 1.3 };
@@ -45,6 +45,7 @@ export function createMap({ canvas, roads, points, player, route, onPick }) {
       area(470, 14, 680, 134, '#2f5139'); area(190, 15, 420, 135, '#46525c'); area(2660, 15, 2900, 135, '#46525c');
       area(2830, 305, 3470, 435, '#46525c'); area(2500, 437, 3900, 680, '#1b4f72'); area(3950, -250, 4900, 300, '#3d3a2c'); area(4450, -100, 4800, 130, '#5a4c36');
       area(2080, 139, 2300, 161, '#8d969e'); area(2900, 289, 3060, 311, '#8d969e'); area(4520, 149, 4800, 171, '#8d969e');
+      area(4950, -320, 5700, 360, '#13809c'); area(5150, -130, 5500, 170, '#4f7a3f'); area(5200, -100, 5440, 70, '#8d8474'); area(5180, 119, 5460, 141, '#8d969e');
       for (const r of roads) area(r.x, r.z, r.x + r.w, r.z + r.d, '#c9ced4');
       area(180, 92, 430, 118, '#8d969e'); area(3560, 179, 3790, 201, '#8d969e'); area(4050, 185, 4290, 207, '#8d969e'); area(2650, 92, 2900, 118, '#8d969e');
       g.textAlign = 'center'; g.textBaseline = 'middle';

@@ -137,7 +137,7 @@ export class Plane {
       if (was > 0.05) event = climb < -12 ? 'caiu' : 'pousou';
       this.pitch = Math.max(0, this.pitch);
     } else if (was <= 0.05) event = 'decolou';
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -500, 4900); this.pos.z = THREE.MathUtils.clamp(this.pos.z, -600, 600);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -500, 5700); this.pos.z = THREE.MathUtils.clamp(this.pos.z, -600, 600);
     if (this.alt < 1) {                                                              // no chão respeita as paredes
       if (collide(this.pos, this.spec.r) && this.v > 18) event = 'caiu';
     } else if (this.alt < 16 && solids.some((b) => b.x1 - b.x0 > 4 && this.pos.x > b.x0 && this.pos.x < b.x1 && this.pos.z > b.z0 && this.pos.z < b.z1)) event = 'caiu';

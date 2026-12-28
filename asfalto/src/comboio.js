@@ -8,7 +8,7 @@ export function createConvoy({ scene, player, api }) {
   let on = true;
   const cars = [], guards = [], jets = [], trail = [];
   let meet = null;                                   // ponto onde o comboio está esperando
-  const size = () => (!on || api.rank() < 2 ? 0 : api.rank() >= 4 ? 3 : api.rank() - 1);
+  const size = () => (!on || api.rank() < 2 ? 0 : api.rank() >= 10 ? 5 : api.rank() >= 7 ? 4 : api.rank() >= 4 ? 3 : api.rank() - 1);
   const clear = () => { for (const c of cars.splice(0)) scene.remove(c.mesh); dismiss(); trail.length = 0; meet = null; };
   const dismiss = () => { for (const g of guards.splice(0)) scene.remove(g); };
   function car(x, z, h, style = 'suv') {
