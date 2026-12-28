@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RANKS, BUSINESSES, HQS } from './crime.js';
 import { ground } from './terrain.js';
 
-const BOSS = 'Dom Aurélio';
+const BOSS = 'Capo Salvatore';      // organização Montenegro (fictícia)
 // bens liberados em cada cargo
 export const OUTFITS = [
   { name: 'Camiseta preta', rank: 0, price: 0 },
@@ -19,7 +19,7 @@ export const FLEET = [
   { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
   { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#7a0d14' },
 ];
-export const JET = { rank: 3, price: 40000, rent: 300 };
+export const JET = { rank: 3, price: 40000, legal: 90000 };
 
 // serviços do chefe: cada etapa é um ponto do mapa
 const JOBS = [
@@ -32,7 +32,8 @@ const JOBS = [
 ];
 
 export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, nodes, api }) {
-  const s = { outfit: 0, outfits: [0], fleet: [], jet: false, done: 0 };
+  const s = { outfit: 0, outfits: [0], fleet: [], jet: false, done: 0, family: null };      // family: null, 'sim' ou 'nao'
+  let waypoint = null;
   let job = null, ringing = 0, next = 45, offer = null, route = [], routeTimer = 0;
 
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 40, 18, 1, true),
@@ -100,10 +101,21 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     return list[(s.done + Math.floor(Math.random() * 2)) % list.length];
   }
   function answer() {
-    ringing = 0; offer ||= pickJob();
+    ringing = 0;
+    if (s.family !== 'sim') return invite();
+    offer ||= pickJob();
     showMenu([`📞 ${BOSS}: "${offer.call}"`, [
       [`Aceitar: ${offer.title} (R$ ${offer.dirty} sujo, +${offer.respect} respeito)`, () => { job = { data: offer, i: 0 }; offer = null; closeMenu(); step(); }],
       ['Agora não', () => { offer = null; next = 90; closeMenu(); }],
+    ]]);
+  }
+
+  // primeira ligação: a proposta pode ser aceita, recusada ou ignorada
+  function invite() {
+    showMenu([`📞 ${BOSS}, da organização Montenegro: "Eu conheci seu pai. Ele não era só motorista — guardava as contas da nossa família. Se quiser saber o resto, tem lugar pra você. Se não quiser, ninguém vai te obrigar."`, [
+      ['Aceitar e ouvir o resto', () => { s.family = 'sim'; closeMenu(); say(`${BOSS}: "Seu pai deixou uma dívida e um nome respeitado. Vou te ligar."`, 6); next = 25; api.save(); }],
+      ['Recusar: quero viver do meu jeito', () => { s.family = 'nao'; closeMenu(); api.decline(); say(`${BOSS}: "Respeito. Se mudar de ideia, sabe onde fica a sede."`, 5); api.save(); }],
+      ['Desligar sem responder', () => { next = 600; closeMenu(); }],
     ]]);
   }
 
@@ -147,17 +159,25 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
   }
 
   return {
-    state: s, answer, goods,
+    state: s, answer, goods, wardrobe,
+    setWaypoint(p) { waypoint = p; routeTimer = 0; if (!p) { route = []; arrows.count = 0; beam.visible = false; } },
+    get waypoint() { return waypoint; },
     get job() { return job; }, get ringing() { return ringing > 0; }, get route() { return route; },
     target: () => job && job.data.steps[job.i].length > 1 ? job.data.steps[job.i] : null,
-    callBoss() { if (job) { closeMenu(); return say(`Você já está no serviço: ${job.data.title}`, 2); } offer = null; answer(); },
+    callBoss() { if (s.family !== 'sim') return invite(); if (job) { closeMenu(); return say(`Você já está no serviço: ${job.data.title}`, 2); } offer = null; answer(); },
     cancel() { if (job) finish(false, `${BOSS}: "Depois a gente conversa."`); },
     fail() { if (job) finish(false, 'Serviço da Família perdido'); },
     update(dt, pos, t) {
       if (!job) {
-        arrows.count = 0;
+        if (waypoint) {
+          if (Math.hypot(pos.x - waypoint.x, pos.z - waypoint.z) < 8) { say(`Você chegou: ${waypoint.label}`, 2); waypoint = null; route = []; arrows.count = 0; beam.visible = false; }
+          else {
+            if ((routeTimer -= dt) <= 0) { routeTimer = 0.5; route = path(pos, waypoint); }
+            beam.visible = true; beam.position.set(waypoint.x, 20, waypoint.z); drawArrows(t);
+          }
+        } else { route = []; arrows.count = 0; beam.visible = false; }
         if (ringing > 0) { ringing -= dt; if (Math.floor(ringing * 2) % 4 === 0 && Math.floor((ringing + dt) * 2) % 4 !== 0) beep(1250); if (ringing <= 0) { next = 120; offer = null; } }
-        else if (api.free() && (next -= dt) <= 0) { ringing = 20; offer = pickJob(); beep(1250); }
+        else if (s.family !== 'nao' && api.free() && (next -= dt) <= 0) { ringing = 20; offer = null; beep(1250); }
         return ringing > 0 ? `📱 ${BOSS} está ligando · aperte P para atender` : '';
       }
       const st = job.data.steps[job.i];
@@ -179,7 +199,8 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     },
     data: () => ({ ...s }),
     restore(d = {}) {
-      Object.assign(s, { outfit: d.outfit || 0, outfits: d.outfits || [0], fleet: d.fleet || [], jet: !!d.jet, done: d.done || 0 });
+      Object.assign(s, { outfit: d.outfit || 0, outfits: d.outfits || [0], fleet: d.fleet || [], jet: !!d.jet, done: d.done || 0, family: d.family || (d.done ? 'sim' : null) });
+      waypoint = null;
       job = null; ringing = 0; next = 45; beam.visible = false; arrows.count = 0; route = [];
       api.outfit(OUTFITS[s.outfit]);
     },

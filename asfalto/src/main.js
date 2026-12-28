@@ -10,7 +10,9 @@ import { loadSkins, updateSkins, setOutfit } from './skins.js';
 import { Plane, buildPlane } from './avioes.js';
 import { viewmodel } from './armas.js';
 import { glass } from './carros.js';
-import { createEmpire } from './imperio.js';
+import { createEmpire, JET } from './imperio.js';
+import { createHomes } from './imoveis.js';
+import { createMap } from './mapa.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -18,7 +20,7 @@ import { createImpacts } from './impacto.js';
 import { sitters, VILA } from './vila.js';
 import { TOWNS } from './cidades.js';
 import { createCity } from './cidade.js';
-import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS, RANKS } from './crime.js';
+import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -174,7 +176,7 @@ const crime = createCrime({
     save: () => save(), die: () => knockout(), shot: () => hand.kick(),
     dirtyMoney: () => city.state.dirty,
     launder: (lot, rate) => { city.state.dirty -= lot; money += Math.round(lot * rate); crime.gain(Math.round(lot / 100)); save(); },
-    hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com Dom Aurélio (serviço)', () => setTimeout(empire.callBoss)]],
+    hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com o Capo Salvatore', () => setTimeout(empire.callBoss)]],
   },
 });
 
@@ -296,13 +298,22 @@ function updateCards(dt, pos) {
 }
 
 // ---------- progresso ----------
-const progress = () => ({ mission, money, cards: [...found], crime: crime.data(), city: city.data(), love: romance.data(), empire: empire.data() });
+const progress = () => ({ v: 2, homes: homes.data(), mission, money, cards: [...found], crime: crime.data(), city: city.data(), love: romance.data(), empire: empire.data() });
 const SAVE = 'asfalto-save';
+// salvamento: versão no arquivo e cópia do anterior; se o principal estiver estragado, volta a cópia
+const valid = (d) => d && typeof d === 'object' && Number.isFinite(d.mission) && Number.isFinite(d.money);
 function load() {
-  try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; }
+  for (const key of [SAVE, SAVE + '-copia']) {
+    try { const d = JSON.parse(localStorage.getItem(key)); if (valid(d)) return d; } catch { /* tenta a cópia */ }
+  }
+  return null;
 }
 function save() {
-  try { localStorage.setItem(SAVE, JSON.stringify(progress())); } catch { /* sem armazenamento */ }
+  try {
+    const old = localStorage.getItem(SAVE);
+    if (old) try { if (valid(JSON.parse(old))) localStorage.setItem(SAVE + '-copia', old); } catch { /* não copia lixo */ }
+    localStorage.setItem(SAVE, JSON.stringify(progress()));
+  } catch { /* sem armazenamento */ }
 }
 
 // ---------- controles ----------
@@ -323,14 +334,14 @@ function press(code) {
     if (empire.ringing) empire.answer();
     else if (openAt) closeMenu();
     else {
-      romance.phone([['Ligar para Dom Aurélio (serviço da Família)', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)],
+      romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)],
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
     }
   }
   if (/^Digit[1-9]$/.test(code)) $('menu').querySelectorAll('button')[code.slice(5) - 1]?.click();
   if (code === 'Escape') closeMenu();
-  if (code === 'KeyT') { duskWanted = 1 - duskWanted; say(duskWanted ? 'Fim de tarde' : 'Dia', 1.2); }
+  if (code === 'KeyT') { manualDusk = true; duskWanted = 1 - duskWanted; say(duskWanted ? 'Fim de tarde' : 'Dia', 1.2); }
   if (code === 'KeyM') toggleMute();
   if (code === 'KeyN') toggleBigMap();
 }
@@ -356,7 +367,10 @@ function airportMenu() {
   return [at ? 'Aeroporto de São Paulo' : 'Aeroporto do Rio', [[`Voo comercial para ${at ? 'o Rio' : 'São Paulo'} — R$ 200`, () => {
     if (money < 200) return say('Dinheiro insuficiente', 1.5);
     money -= 200; wanted = 0; closeMenu(); startTrip(at);
-  }]]];
+  }], ...(empire.state.jet ? [] : [[`Comprar um jatinho na revenda — R$ ${JET.legal}`, () => {
+    if (money < JET.legal) return say('Dinheiro insuficiente', 1.5);
+    money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
+  }]])]];
 }
 function shopEffect(fx, spot) {
   const s = crime.state;
@@ -393,7 +407,7 @@ function shopMenu() {
     money -= price; beep(700); shopEffect(fx, spot); save();
   }])];
 }
-const placeMenu = () => (player.car ? null : romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
+const placeMenu = () => (player.car ? null : homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
@@ -412,7 +426,7 @@ const empire = createEmpire({
     money: () => money, pay: (n) => (money += n), save: () => save(), rank: () => crime.rank(), gain: (n) => crime.gain(n),
     dirty: (n) => (city.state.dirty += n), dirtyMoney: () => city.state.dirty, owned: () => crime.state.owned,
     wanted: () => wanted, addWanted: (n) => addWanted(n), spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n),
-    outfit: (o) => setOutfit(o), free: () => !impacts.fallen && !trip && !openAt,
+    outfit: (o) => setOutfit(o), decline: () => startMission(MISSIONS.length), free: () => !impacts.fallen && !trip && !openAt,
     deliver: (v) => {
       const at = player.mesh.position, c = new Vehicle(scene, v.kind, at.x + 4, at.z, player.h, v.color, v.style);
       collide(c.pos, 1.6); parked.push(c); say(`${v.name} está do seu lado`, 2);
@@ -459,6 +473,36 @@ function tripCamera() {
   }
   if (camera.near !== 0.1) { camera.near = 0.1; camera.updateProjectionMatrix(); }
 }
+// ---------- casas ----------
+const homes = createHomes({
+  scene, player, say, beep, closeMenu,
+  api: {
+    money: () => money, pay: (n) => (money += n), save: () => save(), wardrobe: () => empire.wardrobe(),
+    rest: () => { crime.state.hp = 100; player.boost = 0; wanted = 0; },
+    blackout(html, then) {
+      sleeping = true; $('ko').innerHTML = html; $('ko').classList.add('on', 'sleep');
+      setTimeout(() => { then(); $('ko').classList.remove('on', 'sleep'); sleeping = false; }, 1800);
+    },
+  },
+});
+let sleeping = false;
+// ---------- mapa grande ----------
+const mapPoints = () => [
+  ...homes.houses.map((h) => ({ type: 'casa', x: h.door.x, z: h.door.z, label: h.p.name + (homes.state.owned[h.p.id] ? ' ✓' : '') })),
+  ...city.places.map((q) => ({ type: q.id === 'arma' ? 'arma' : q.id === 'carros' ? 'carro' : 'servico', x: q.x, z: q.z, label: q.label.split(' ·')[0] })),
+  ...HQS.map(([x, z]) => ({ type: 'sede', x, z, label: 'Sede Montenegro' })),
+  ...BUSINESSES.map((b, i) => ({ type: 'empresa', x: b.x, z: b.z, label: b.name + (crime.state.owned.has(i) ? ' ✓' : '') })),
+  { type: 'aero', x: 290, z: 27, label: 'Aeroporto do Rio' }, { type: 'aero', x: 2760, z: 27, label: 'Aeroporto de São Paulo' },
+  ...cards.filter((c, i) => !found.has(i)).map((c) => ({ type: 'cartao', x: c.position.x, z: c.position.z, label: 'Cartão-postal' })),
+  ...(marker.visible ? [{ type: 'missao', x: marker.position.x, z: marker.position.z, label: 'Objetivo' }] : []),
+];
+const fullMap = createMap({
+  canvas: $('bigmap'), roads, player, points: mapPoints, route: () => empire.route,
+  onPick: (p) => {
+    if (empire.job) return say('Termine o serviço atual para marcar outro destino', 2);
+    empire.setWaypoint(p); toggleBigMap(); say(`Rota: ${p.label}`, 2);
+  },
+});
 const currentMenu = () => placeMenu() || ['', []];
 function interact() {
   if (openAt) return closeMenu();
@@ -467,8 +511,11 @@ function interact() {
 }
 renderer.domElement.addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && started && (keys.Mouse = true));
 addEventListener('pointerup', (e) => e.pointerType === 'mouse' && (keys.Mouse = false));
-const toggleBigMap = () => document.body.classList.toggle('bigmap');
-$('map').onclick = $('bigmap').onclick = () => started && toggleBigMap();
+const toggleBigMap = () => { if (document.body.classList.toggle('bigmap')) fullMap.center(); };
+$('map').onclick = () => started && toggleBigMap();
+$('mapclose').onclick = () => toggleBigMap();
+$('mapin').onclick = () => fullMap.zoom(1.3);
+$('mapout').onclick = () => fullMap.zoom(0.77);
 addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (!e.repeat && started) press(e.code);
@@ -530,7 +577,7 @@ function enterExit() {
   const c = nearest();
   if (!c) return;
   if (c === jet) {
-    if (!empire.state.jet) return say(`Jatinho da Família: libera no cargo de ${RANKS[3].name}, compre pelo celular (P)`, 3.5);
+    if (!empire.state.jet) return say('Jatinho à venda: compre no balcão do embarque (ou pela Família, no celular)', 3.5);
     player.car = jet; player.mesh.visible = false;
     return say('W potência · A/D curva · Espaço sobe · Shift desce · V cabine', 5);
   }
@@ -756,6 +803,12 @@ function updateCamera(dt) {
     camera.lookAt(look); camera.up.set(0, 1, 0); first = true;
     return;
   }
+  if (!c && homes.current) {                        // dentro de casa: câmera alta, sem o telhado
+    camPos.set(pos.x - Math.sin(h) * 2.4, pos.y + homes.current.H + 3.2, pos.z - Math.cos(h) * 2.4);
+    camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 7)); first = false;
+    camera.lookAt(look.set(pos.x + Math.sin(h) * 0.6, pos.y + 0.8, pos.z + Math.cos(h) * 0.6));
+    return;
+  }
   const bike = c?.kind === 'moto';
   let dist = plane ? 24 : bike ? 3.3 + Math.abs(c.v) * 0.035 : c ? 7.2 + Math.abs(c.v) * 0.08 : 3.1;
   // aproxima a câmera quando há parede entre ela e o jogador
@@ -776,7 +829,7 @@ function updateCamera(dt) {
 }
 
 // tarde dourada: T alterna
-let dusk = 0, duskWanted = 0;
+let dusk = 0, duskWanted = 0, manualDusk = false;
 const sunDir = new THREE.Vector3(), SUN_DAY = new THREE.Color('#ffdcab'), SUN_DUSK = new THREE.Color('#ff9140'), HAZE_DUSK = new THREE.Color('#d9a078'),
   HEMI_DAY = new THREE.Color('#bcd8ff'), HEMI_DUSK = new THREE.Color('#c9a9c0');
 function updateWeather(dt, pos) {
@@ -813,7 +866,7 @@ function updateWeather(dt, pos) {
   a.needsUpdate = true;
 }
 
-const mini = $('map').getContext('2d'), big = $('bigmap').getContext('2d');
+const mini = $('map').getContext('2d');
 // velocímetro com marcha, como painel de moto
 const gauge = $('gauge'), dial = gauge.getContext('2d');
 const face = document.createElement('canvas'); face.width = face.height = 360;
@@ -862,6 +915,8 @@ function updateStreet(pos) {
   const town = TOWNS.find((t) => pos.x > t.x0 - 10 && pos.x < t.x1 + 10);
   let name, area;
   if (town) [name, area] = ['Av. Central', town.name];
+  else if (pos.x > 205 && pos.x < 370 && pos.z < -50 && pos.z > -112) [name, area] = ['R. da Esperança', 'Morro da Esperança · Rio'];
+  else if (pos.x > 470 && pos.x < 680 && pos.z > 0 && pos.z < 140) [name, area] = ['Al. das Palmeiras', 'Condomínio Jardim Montenegro'];
   else if (pos.z < -135 && pos.x > -82 && pos.x < 160) [name, area] = ['R. Aurora', 'Vila Aurora · Rio de Janeiro'];
   else if (pos.x > 200 && pos.x < 2900) [name, area] = ['Via Dutra', 'Rodovia federal'];
   else {
@@ -877,6 +932,8 @@ function updateStreet(pos) {
 function placeName(x, z) {
   const t = TOWNS.find((t) => x > t.x0 - 10 && x < t.x1 + 10);
   if (t) return t.name;
+  if (x > 205 && x < 370 && z < -50 && z > -112) return 'Morro da Esperança · Rio';
+  if (x > 470 && x < 680 && z > 0 && z < 140) return 'Jardim Montenegro';
   if (x < 250) return x < -225 ? 'Porto' : z < -135 && x > -80 ? 'Vila Aurora · Rio' : 'Rio de Janeiro';
   if (x > 2850) return 'São Paulo';
   const next = TOWNS.find((t) => t.x0 > x);
@@ -893,19 +950,12 @@ function drawMap(map, pos, center, s) {
     map.fillStyle = c; map.beginPath();
     map.arc(Math.max(r, Math.min(W - r, px(x))), Math.max(r, Math.min(H - r, pz(z))), r, 0, 7); map.fill();
   };
-  if (map === big) {
-    map.fillStyle = '#fff'; map.font = '700 16px system-ui'; map.textAlign = 'center';
-    for (const [name, x, z] of [['RIO', -75, -150], ['Resende', 820, -75], ['Aparecida', 1500, -130], ['São José dos Campos', 2190, -75], ['SÃO PAULO', 3175, -170], ['porto', -262, 80], ['estádio', -262, 0], ['arcos', -37, 0], ['museu', 3062, 0], ['oriental', 3325, -80], ['favela', -190, -180], ['aeroporto', 290, 60], ['aeroporto', 2760, 60], ['estádio', 3137, 160]])
-      map.fillText(name, px(x), pz(z));
-    cards.forEach((c, i) => !found.has(i) && dot(c.position.x, c.position.z, '#ff9f1c', 4));
-  }
   TURFS.forEach((t, i) => {
     map.fillStyle = crime.state.turf.has(i) ? '#c77dff66' : '#ff3b3b44';
     map.beginPath(); map.arc(px(t.x), pz(t.z), t.r * s, 0, 7); map.fill();
   });
   for (const [x, z] of ARMORIES) dot(x, z, '#ff6b6b', 4);
   for (const q of city.places) if (q.id !== 'arma') dot(q.x, q.z, '#35e0ff', 3);
-  if (map === big) { map.font = '700 10px system-ui'; map.fillStyle = '#fff'; city.places.forEach((q, i) => map.fillText(q.label.split(' ·')[0], px(q.x), pz(q.z) + (i % 2 ? 14 : -6))); }
   for (const [x, z] of HQS) dot(x, z, '#c77dff');
   for (const b of BUSINESSES) dot(b.x, b.z, '#7bed9f');
   for (const f of crime.foes) if (!f.dead) dot(f.mesh.position.x, f.mesh.position.z, '#ff3b3b', 2);
@@ -948,6 +998,8 @@ function frame(now) {
   const pos = player.mesh.position;
   if (started) {
     const vehicles = [...traffic, ...parked, ...cops];
+    homes.update(sleeping ? 0 : dt, pos);
+    if (!manualDusk) duskWanted = homes.state.hour >= 17 || homes.state.hour < 7 ? 1 : 0;
     if (trip) updateTrip(dt);
     else if (!impacts.update(dt, vehicles)) {
       updatePlayer(dt);
@@ -966,7 +1018,7 @@ function frame(now) {
     if (openAt && !openAt.sticky && openAt.distanceTo(pos) > 3) closeMenu();
     $('life').innerHTML = crime.hud();
     if (msgTime > 0 && (msgTime -= dt) <= 0) $('msg').textContent = '';
-    $('money').textContent = `R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
+    $('money').textContent = `${homes.clock()} · R$ ${money} · ✉ ${found.size}/${CARDS.length}`;
     $('stars').textContent = '★'.repeat(wanted);
     $('speed').textContent = '';
     updateGauge(dt);
@@ -979,7 +1031,7 @@ function frame(now) {
   updateWeather(dt, pos);
   updateAudio(player.car?.v || 0, !!player.car, cops.some((c) => c.pos.distanceTo(pos) < 90), pos.x, pos.z);
   drawMap(mini, pos, pos, 0.6);
-  if (document.body.classList.contains('bigmap')) drawMap(big, pos, pos, 0.56);
+  if (document.body.classList.contains('bigmap')) fullMap.draw();
   if (post) post.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -993,14 +1045,15 @@ function boot(data) {
   city.restore(d?.city);
   romance.restore(d?.love);
   empire.restore(d?.empire);
+  homes.restore(d?.homes);
+  { const h = homes.home(); player.mesh.position.set(h.door.x, 0, h.door.z); player.h = h.p.face > 0 ? Math.PI : 0; player.mesh.rotation.y = player.h; }
   startMission(d?.mission || 0);
   if (!d?.mission && !found.size) return;
   $('play').textContent = 'CONTINUAR';
   $('new').style.display = 'inline-block';
-  if ((mission >= 5 && mission <= 10) || mission >= 19) player.mesh.position.set(3055, 0, 34);
 }
 $('new').onclick = () => {
-  money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); empire.restore(); leavePlane(); startMission(0); save();
+  money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); empire.restore(); homes.restore(); leavePlane(); startMission(0); save();
   player.mesh.position.set(-45, 0, 46);
   $('play').click();
 };
@@ -1008,4 +1061,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Asfalto: Rio–Sampa</title>
+<title>Brasil: Império Oculto</title>
 <meta name="claude:search" content="Jogo 3D de mundo aberto no navegador, inspirado no Rio e em São Paulo, com praia, favelas e aeroportos. O jogador anda, dirige carros, motos, ônibus e barco, faz missões, monta uma máfia fictícia com empresas, enfrenta a polícia e pode namorar. Personagens realistas em visual de ação em terceira pessoa.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -15,8 +15,13 @@
   #stats{top:10px;right:10px;text-align:right;font-size:18px;font-weight:700}
   #stars{color:#ffd23f;font-size:24px}
   #map{position:fixed;left:10px;bottom:10px;border-radius:10px;background:#000a}
-  #bigmap{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:96vw;max-width:900px;background:#10161ddd;border-radius:14px;z-index:3}
+  #bigmap{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:96vw;background:#10161ddd;border-radius:14px;z-index:3}
   .bigmap #bigmap{display:block}
+  #bigmap{touch-action:none;cursor:crosshair;max-width:min(1100px,96vw,160vh)}
+  #mapbtns{display:none;position:fixed;right:12px;top:50%;transform:translateY(-50%);flex-direction:column;gap:8px;z-index:4}
+  .bigmap #mapbtns{display:flex}
+  #mapbtns button{width:44px;height:44px;border:0;border-radius:10px;background:#ffd23f;font:800 22px system-ui;cursor:pointer}
+  #ko.sleep{background:#000e}
   #vila{background:#e85d04;color:#fff;font-size:16px;padding:10px 24px}
   #new{display:none;background:#fff9;font-size:16px;padding:8px 24px}
   #life{font-size:15px;margin-top:4px}
@@ -58,7 +63,8 @@
 <canvas id="gauge" width="360" height="360"></canvas>
 <div id="grau"></div>
 <canvas id="map" width="170" height="170"></canvas>
-<canvas id="bigmap" width="900" height="300"></canvas>
+<canvas id="bigmap" width="1000" height="600"></canvas>
+<div id="mapbtns"><button id="mapin">+</button><button id="mapout">−</button><button id="mapclose">✕</button></div>
 <div id="msg" class="hud"></div>
 <div id="hint" class="hud"></div>
 <div id="touch">
@@ -78,7 +84,7 @@
   <button data-k="KeyT" style="right:14px;bottom:270px">🌅</button>
 </div>
 <div id="start">
-  <h1>ASFALTO<br><small>Rio–Sampa</small></h1>
+  <h1>BRASIL<br><small>Império Oculto</small></h1>
   <p>Nando tem uma moto velha, muita conta atrasada<br>e um pacote que precisa chegar em São Paulo.</p>
   <p>WASD / setas: mover · E: veículo/loja · F ou clique: atirar · Q: trocar arma · P: celular · G: GPS (armaria, lojas, empregos) · Shift: correr · Espaço: freio · M: silenciar · N ou toque no mapa: mapa grande</p>
   <button id="play">JOGAR</button>

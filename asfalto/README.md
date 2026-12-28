@@ -42,7 +42,7 @@ Céu e texturas: [Poly Haven](https://polyhaven.com) (CC0). Oclusão de ambiente
 
 ## Máfia, aviões e praia
 - **V**: primeira pessoa a pé (com a arma na mão), no carro, na moto e na cabine do jatinho.
-- **Sede (E)** ou **celular (P)**: serviços do Dom Aurélio, roupas, veículos e jatinho liberados por cargo.
+- **Sede (E)** ou **celular (P)**: serviços do Capo Salvatore (organização Montenegro), roupas, veículos e jatinho liberados por cargo.
 - Comércios comprados lavam o dinheiro sujo na porta.
 - **Jatinho** na pista: W potência, A/D curva, Espaço sobe, Shift desce. **Voo comercial** no embarque.
 - **T**: alterna dia e fim de tarde.
