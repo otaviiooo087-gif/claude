@@ -20,6 +20,7 @@ export interface TaskDraft {
   telefone?: string;
   endereco?: string;
   brinquedo?: string;
+  detergentes?: number;
   wazeQuery?: string;
   valor?: string;
   observacoes?: string;
@@ -210,6 +211,8 @@ export function parseLogistica(textoOriginal: string, anoPadrao = new Date().get
     }
     const textoBrutoEntrada = entrada.linhas.join(' ');
     const valorMatch = textoBrutoEntrada.match(/VALOR\s+A\s+RECEBER\s*:?\s*(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?)/i);
+    const detMatch = textoBrutoEntrada.match(/(\d+)\s*DETERGENTES?/i);
+    const detergentesTexto = detMatch ? Number(detMatch[1]) : undefined;
     const valorExtraido = valorMatch ? valorMatch[1].replace(/\./g, '') : undefined;
     const cpfMatch = textoBrutoEntrada.match(/CPF\/?(?:CNPJ)?\s*:?\s*(\d{11,14})/i);
     const primeiraLinha = normalizarConectores(
@@ -411,6 +414,7 @@ export function parseLogistica(textoOriginal: string, anoPadrao = new Date().get
       endereco,
       brinquedo,
       valor: valorExtraido,
+      detergentes: detergentesTexto,
       observacoes,
       precisaRevisao:
         !horarioComparacao ||
@@ -466,9 +470,14 @@ export function draftsParaTasks(drafts: TaskDraft[], existentes: Task[]): Task[]
       endereco: d.endereco || undefined,
       brinquedo: d.brinquedo || undefined,
       wazeQuery: d.wazeQuery || undefined,
+      detergentes: d.detergentes || undefined,
       valor: d.valor ? parseFloat(d.valor.replace(',', '.')) || undefined : undefined,
       observacoes: d.observacoes || undefined,
-      checklist: [],
+      // Detergente vira item do checklist: a montagem só conclui depois de marcar que deixou a quantidade certa.
+      checklist:
+        d.detergentes && d.tipo === 'MONTAGEM'
+          ? [{ id: 'detergente', texto: `Deixar ${d.detergentes} detergentes neutros e a bola`, marcado: false }]
+          : [],
       status: 'PENDENTE',
       ordem: ordemBase + 1,
       createdAt: Date.now(),

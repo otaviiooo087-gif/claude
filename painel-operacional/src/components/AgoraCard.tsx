@@ -1,7 +1,11 @@
 'use client';
 
 import { Task, TYPE_LABELS } from '@/lib/types';
+import { useState } from 'react';
 import { wazeUrl, whatsappUrl, isAtrasada } from '@/lib/format';
+import { detergentesDe } from '@/lib/detergente';
+import DetergenteAviso from './DetergenteAviso';
+import ConfirmDialog from './ConfirmDialog';
 
 interface Props {
   task: Task;
@@ -13,6 +17,10 @@ export default function AgoraCard({ task, onOpen, onIniciar }: Props) {
   const waze = wazeUrl(task);
   const atrasada = isAtrasada(task);
   const jaIniciada = task.status !== 'PENDENTE';
+  const [confirmandoDet, setConfirmandoDet] = useState(false);
+  const detergentes = detergentesDe(task);
+  // Antes de sair para uma montagem com detergente, pergunta se já está no carro.
+  const iniciar = () => (detergentes && task.tipo === 'MONTAGEM' ? setConfirmandoDet(true) : onIniciar());
 
   return (
     <section
@@ -32,6 +40,7 @@ export default function AgoraCard({ task, onOpen, onIniciar }: Props) {
         <p className="mt-1 text-lg font-bold uppercase text-slate-100">{task.cliente}</p>
         <p className="text-xs uppercase tracking-wide text-slate-400">{TYPE_LABELS[task.tipo]}</p>
         {task.brinquedo && <p className="text-sm text-slate-300">{task.brinquedo}</p>}
+        <DetergenteAviso task={task} compacto />
         {task.endereco && <p className="mt-2 text-sm text-slate-300">{task.endereco}</p>}
       </button>
 
@@ -59,7 +68,7 @@ export default function AgoraCard({ task, onOpen, onIniciar }: Props) {
           )}
           {!jaIniciada && (
             <button
-              onClick={onIniciar}
+              onClick={iniciar}
               className="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-semibold text-white"
             >
               INICIAR
@@ -67,6 +76,18 @@ export default function AgoraCard({ task, onOpen, onIniciar }: Props) {
           )}
         </div>
       </div>
+
+      {confirmandoDet && (
+        <ConfirmDialog
+          message={`🧴 Já pegou os ${detergentes} detergentes neutros e a bola?`}
+          confirmLabel="JÁ PEGUEI"
+          onCancel={() => setConfirmandoDet(false)}
+          onConfirm={() => {
+            setConfirmandoDet(false);
+            onIniciar();
+          }}
+        />
+      )}
     </section>
   );
 }

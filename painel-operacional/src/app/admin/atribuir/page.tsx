@@ -16,6 +16,7 @@ import { LOGISTICA_6_A_8_NOVEMBRO } from '@/lib/logistica6a8Novembro';
 import { LOGISTICA_21_E_22_NOVEMBRO } from '@/lib/logistica21e22Novembro';
 import { LOGISTICA_7_E_8_DEZEMBRO } from '@/lib/logistica7e8Dezembro';
 import { LOGISTICA_12_E_13_DEZEMBRO } from '@/lib/logistica12e13Dezembro';
+import { LOGISTICA_ANO_NOVO } from '@/lib/logistica28dezJan';
 import LogisticaDosContratos from '@/components/LogisticaDosContratos';
 import { extrairTextoContrato } from '@/lib/lerContrato';
 
@@ -181,6 +182,15 @@ export default function AtribuirLogisticaPage() {
               placeholder="Cole aqui o texto da logística..."
               className="w-full rounded-xl bg-slate-800 px-4 py-3 text-sm text-slate-100 outline-none ring-1 ring-slate-700 focus:ring-brand-500"
             />
+            <button
+              onClick={() => {
+                setDrafts(LOGISTICA_ANO_NOVO.map((d) => ({ ...d })));
+                setAtribuicoes({});
+              }}
+              className="rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white"
+            >
+              ⚡ Carregar logística de 28/12 a 03/01 — Ano Novo (já revisada)
+            </button>
             <button
               onClick={() => {
                 setDrafts(LOGISTICA_12_E_13_DEZEMBRO.map((d) => ({ ...d })));
