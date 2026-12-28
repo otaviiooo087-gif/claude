@@ -39,3 +39,10 @@ Personagens e animações: [Microsoft Rocketbox](https://github.com/microsoft/Mi
 
 Céu e texturas: [Poly Haven](https://polyhaven.com) (CC0). Oclusão de ambiente: N8AO (CC0). Direção de arte em `ART_DIRECTION.md`; recursos em `ASSET_REGISTRY.json`.
 `#alta` no fim do endereço força a qualidade máxima.
+
+## Máfia, aviões e praia
+- **V**: primeira pessoa a pé (com a arma na mão), no carro, na moto e na cabine do jatinho.
+- **Sede (E)** ou **celular (P)**: serviços do Dom Aurélio, roupas, veículos e jatinho liberados por cargo.
+- Comércios comprados lavam o dinheiro sujo na porta.
+- **Jatinho** na pista: W potência, A/D curva, Espaço sobe, Shift desce. **Voo comercial** no embarque.
+- **T**: alterna dia e fim de tarde.

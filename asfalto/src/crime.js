@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { solids } from './world.js';
 import { ground } from './terrain.js';
+import { buildGun } from './armas.js';
 import { storefront } from './lojas.js';
 import { makePerson, walk, collide } from './actors.js';
 
 export const WEAPONS = [
   { name: 'Pistola', price: 800, ammo: 60, dmg: 34, rate: 0.35, range: 35, shots: 1 },
-  { name: 'Submetralhadora', price: 3500, ammo: 150, dmg: 18, rate: 0.1, range: 35, shots: 1 },
-  { name: 'Escopeta', price: 2500, ammo: 30, dmg: 22, rate: 0.8, range: 18, shots: 6 },
-  { name: 'Fuzil', price: 8000, ammo: 120, dmg: 40, rate: 0.15, range: 55, shots: 1 },
+  { name: 'Submetralhadora', price: 3500, rank: 2, ammo: 150, dmg: 18, rate: 0.1, range: 35, shots: 1 },
+  { name: 'Escopeta', price: 2500, rank: 1, ammo: 30, dmg: 22, rate: 0.8, range: 18, shots: 6 },
+  { name: 'Fuzil', price: 8000, rank: 3, ammo: 120, dmg: 40, rate: 0.15, range: 55, shots: 1 },
 ];
 export const RANKS = [
   { name: 'Entregador', at: 0, crew: 0 }, { name: 'Soldado', at: 200, crew: 1 }, { name: 'Capitão', at: 800, crew: 2 },
@@ -34,7 +35,7 @@ export const TURFS = [
 export const ARMORIES = [[-112, 32], [2987, 32]], HQS = [[-37, 48], [3062, -48]];
 const INCOME_EVERY = 30;
 
-export function createCrime({ scene, player, people, camera, api, say, beep, shotSound }) {
+export function createCrime({ scene, player, people, camera, api, say, beep, shotSound, closeMenu }) {
   const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0 };
   const foes = [], crew = [];
   let cooldown = 0, hurtAgo = 99, income = 0, activeTurf = -1, boss = null, bossDown = false;
@@ -78,10 +79,12 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     }
     return true;
   }
-  function giveGun(mesh) {
-    if (mesh.userData.gun) return;
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: '#111', metalness: 0.7, roughness: 0.4 }));
-    gun.position.set(0, -0.42, 0.04); mesh.userData.elbows[1].add(gun); mesh.userData.gun = gun;
+  function giveGun(mesh, kind = 0) {
+    const u = mesh.userData;
+    if (u.gun && u.weapon === kind) return;
+    if (u.gun) u.gun.removeFromParent();
+    const gun = buildGun(kind);
+    gun.rotation.x = Math.PI / 2; gun.position.set(0, -0.36, 0.03); u.elbows[1].add(gun); u.gun = gun; u.weapon = kind;
   }
   const aimPose = (mesh) => { mesh.userData.aiming = 0.35; mesh.userData.arms[1].rotation.x = -1.5; mesh.userData.elbows[1].rotation.x = 0; };
 
@@ -89,7 +92,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   function actor(x, z, shirt, type, hp) {
     const mesh = makePerson(shirt, type === 'cop' ? '#14213d' : '#1d1d22');
     mesh.userData.look = { cop: 'Police', boss: 'M05', crew: 'M08', foe: ['M07', 'M12'][foes.length % 2] }[type];
-    mesh.position.set(x, 0, z); scene.add(mesh); giveGun(mesh);
+    mesh.position.set(x, 0, z); scene.add(mesh); giveGun(mesh, type === 'boss' ? 3 : type === 'foe' && foes.length % 3 === 0 ? 1 : 0);
     collide(mesh.position, 0.5);
     return { mesh, type, hp, cd: 1 + Math.random(), down: 0, dead: 0 };
   }
@@ -117,7 +120,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     const w = WEAPONS[s.weapon];
     if (!w || cooldown > 0 || player.car?.kind === 'police') return;
     if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
-    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon);
+    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.();
     const from = player.mesh.position, h = player.car ? player.car.h : player.h;
     // mira assistida: o alvo mais à frente e à vista
     let best = null, score = Infinity;
@@ -289,31 +292,44 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (ARMORIES.some(([x, z]) => near(x, z))) return ['Armaria', [
       ...WEAPONS.map((w, i) => {
         const has = s.ammo[i] !== undefined, price = has ? Math.round(w.price * 0.25) : w.price;
-        return [`${has ? 'Munição: ' : ''}${w.name} — R$ ${price}`, () => buy(price, () => { s.ammo[i] = (s.ammo[i] || 0) + w.ammo; s.weapon = i; giveGun(player.mesh); })];
+        if (!has && rank() < (w.rank || 0)) return [`🔒 ${w.name} — exige ${RANKS[w.rank].name}`, () => say(`Suba para ${RANKS[w.rank].name} para comprar`, 2)];
+        return [`${has ? 'Munição: ' : ''}${w.name} — R$ ${price}`, () => buy(price, () => { s.ammo[i] = (s.ammo[i] || 0) + w.ammo; s.weapon = i; giveGun(player.mesh, i); })];
       }),
       ['Colete — R$ 1000', () => buy(1000, () => (s.armor = 100))],
     ]];
     if (HQS.some(([x, z]) => near(x, z))) {
+      const extra = api.hq?.() || [];
       const r = rank(), nextRank = RANKS[r + 1];
       return [`Sede da Família · ${RANKS[r].name}${nextRank ? ` (${s.respect}/${nextRank.at} respeito)` : ''}`, [
         [`Recrutar capanga (${s.crew}/${RANKS[r].crew}) — R$ 500`, () => (s.crew < RANKS[r].crew ? buy(500, () => { s.crew++; hire(); }) : say('Suba de cargo para ter mais capangas', 2))],
         ['Descansar e curar — R$ 100', () => buy(100, () => (s.hp = 100))],
+        ...extra,
       ]];
     }
     const i = BUSINESSES.findIndex((b) => near(b.x, b.z));
     if (i < 0) return null;
     const b = BUSINESSES[i], gainText = `rende R$ ${Math.round(b.price * 0.05)} a cada ${INCOME_EVERY}s`;
-    if (s.owned.has(i)) return [`${b.name} é sua: ${gainText}`, []];
+    if (s.owned.has(i)) {
+      const dirty = api.dirtyMoney(), rate = 0.7 + rank() * 0.04, lot = Math.min(dirty, Math.round(b.price * 1.2));
+      return [`${b.name} é sua: ${gainText}`, dirty ? [[`Lavar R$ ${lot} aqui (entra R$ ${Math.round(lot * rate)} limpo)`, () => { api.launder(lot, rate); beep(700); say(`Lavado: +R$ ${Math.round(lot * rate)}`, 2); closeMenu(); }]] : []];
+    }
     if (rank() < b.rank) return [`${b.name}: exige o cargo de ${RANKS[b.rank].name}`, []];
     return [`${b.name}: ${gainText}`, [[`Comprar empresa — R$ ${b.price}`, () => buy(b.price, () => { s.owned.add(i); gain(150); say(`${b.name} agora é sua`, 2); })]]];
   }
 
   return {
+    spawnFoes(x, z, n) {
+      return Array.from({ length: n }, (_, k) => {
+        const f = actor(x + Math.cos((k / n) * 6.28) * 7, z + Math.sin((k / n) * 6.28) * 4, '#4a1d6b', 'foe', 70);
+        foes.push(f); return f;
+      });
+    },
     state: s, foes, crew, update, shoot, damage, hurt, menu, gain, rank,
     switchWeapon() {
       const have = Object.keys(s.ammo).map(Number).sort();
       if (!have.length) return say('Compre uma arma na armaria', 1.5);
       s.weapon = have[(have.indexOf(s.weapon) + 1) % have.length];
+      giveGun(player.mesh, s.weapon);
       say(WEAPONS[s.weapon].name, 0.8);
     },
     spawnBoss(x, z) {
@@ -333,7 +349,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       boss = null; bossDown = false;
       Object.assign(s, { hp: 100, armor: d.armor || 0, ammo: { ...d.ammo }, weapon: d.weapon ?? -1, respect: d.respect || 0, owned: new Set(d.owned), turf: new Set(d.turf), crew: d.crew || 0 });
       for (let i = 0; i < s.crew; i++) hire();
-      if (s.weapon >= 0) giveGun(player.mesh);
+      if (s.weapon >= 0) giveGun(player.mesh, s.weapon);
     },
   };
 }

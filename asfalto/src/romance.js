@@ -73,9 +73,9 @@ export function createRomance({ scene, player, api, say, beep, showMenu, closeMe
   }
 
   // celular: lista de contatos
-  function phone() {
+  function phone(extra = []) {
     const list = GIRLS.map((g, i) => i).filter((i) => book[i].number);
-    showMenu([list.length ? 'Celular · contatos' : 'Celular · nenhum contato ainda', list.map((i) => [`Chamar ${GIRLS[i].name} para sair (${status(i)})`, () => {
+    showMenu([list.length ? 'Celular · contatos' : 'Celular · nenhum contato ainda', [...list.map((i) => [`Chamar ${GIRLS[i].name} para sair (${status(i)})`, () => {
       closeMenu();
       if (date) return say(`Você já marcou ${date.place}`, 2);
       if (book[i].liking < 4 && Math.random() < 0.4) return say(`${GIRLS[i].name}: “Hoje não dá, outro dia.”`, 2.5);
@@ -83,7 +83,7 @@ export function createRomance({ scene, player, api, say, beep, showMenu, closeMe
       date = { girl: i, ...spot };
       girls[i].position.set(spot.x, 0, spot.z); marker.position.set(spot.x, 10, spot.z); marker.visible = true;
       say(`${GIRLS[i].name}: “Te espero ${spot.place}.”`, 3);
-    }])]);
+    }]), ...extra]]);
   }
 
   function update(pos) {

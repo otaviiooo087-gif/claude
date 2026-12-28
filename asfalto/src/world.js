@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground } from './terrain.js';
 import { buildBeach, animatedSea } from './beach.js';
 import { makeMaterials, waterNormals } from './textures.js';
+import { makeSea } from './mar.js';
+import { skyUniforms } from './sky.js';
 import { buildPilot, PILOT } from './pilot.js';
 import { buildVila, VILA } from './vila.js';
 import { buildTowns, TOWNS } from './cidades.js';
@@ -625,7 +627,6 @@ function airport(x0, color) {
   add(new THREE.CylinderGeometry(5, 3.5, 4, 8), '#24405c', x0 + 150, 28, 40);
   solid(x0 + 150, 40, 6, 6);
   for (const [px, pz] of [[x0 + 60, 72], [x0 + 140, 72]]) {
-    for (const p of plane(color)) add(p.geo, p.c, px + p.x, p.y, pz + p.z);
     solid(px, pz, 30, 4.5);
   }
 }
@@ -670,27 +671,10 @@ export function buildWorld(scene) {
       scene.add(mesh);
     }
   }
-  const normals = waterNormals();
-  normals.repeat.set(40, 11);
-  // um avião que decola e pousa em cada ciclo
-  const jet = new THREE.Group();
-  for (const p of plane('#2266cc')) {
-    const m = new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.4, metalness: 0.3 }));
-    m.position.set(p.x, p.y, p.z); jet.add(m);
-  }
-  scene.add(jet);
   const tide = animatedSea(scene);
-  let flight = 0;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 260).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: '#0b4352', roughness: 0.34, metalness: 0.08, normalMap: normals, normalScale: new THREE.Vector2(0.55, 0.55) }));
-  sea.position.set(-100, 0.02, 298);
-  scene.add(sea);
+  scene.add(makeSea(waterNormals()));
   return (dt) => {
     tide(dt);
-    normals.offset.x += dt * 0.02; normals.offset.y += dt * 0.035;
-    flight = (flight + dt / 40) % 1;
-    const k = Math.max(0, flight - 0.3);
-    jet.position.set(180 + flight * 400 + k * k * 900, k * k * 260, 105);
-    jet.rotation.z = Math.min(0.3, k * 0.9);
+    skyUniforms().time.value += dt;
   };
 }

@@ -1,5 +1,6 @@
 // Fachadas de comércio montadas no térreo do prédio mais próximo do ponto pedido.
 import * as THREE from 'three';
+import { buildGun } from './armas.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { solids } from './world.js';
 
@@ -66,15 +67,11 @@ export function storefront(scene, tx, tz, name, color, goods) {
   box(1.1, 1.6, 0.02, glass, 2.8, 1.7, 0.22);
   box(0.06, 0.4, 0.06, metal, 2.25, 1.25, 0.25);
   if (goods === 'guns') {
-    for (let row = 0; row < 3; row++)
-      for (let k = 0; k < 3; k++) {
-        const gx = -2.9 + k * 1.6, gy = 0.95 + row * 0.7;
-        box(0.75, 0.13, 0.08, metal, gx, gy, 0.2, 0.02);             // corpo
-        box(0.55, 0.05, 0.05, metal, gx + 0.62, gy + 0.03, 0.2);     // cano
-        box(0.36, 0.16, 0.07, row === 1 ? wood : dark, gx - 0.5, gy - 0.04, 0.2, 0.03);  // coronha
-        box(0.1, 0.24, 0.06, dark, gx - 0.12, gy - 0.16, 0.2, 0.02);
-        box(0.09, 0.28, 0.06, metal, gx + 0.14, gy - 0.18, 0.2, 0.02);
-      }
+    for (const [i, [x, y]] of [[-2.7, 2.35], [-0.9, 2.35], [-2.3, 1.55], [-2.3, 0.85]].entries()) {
+      const gun = buildGun(i);
+      gun.scale.setScalar(1.7); gun.rotation.y = Math.PI / 2; gun.position.set(x, y, 0.24); g.add(gun);
+      box(i < 2 ? 1.5 : 1.9, 0.04, 0.12, wood, x + 0.1, y - (i ? 0.24 : 0.2), 0.2);
+    }
   } else if (goods === 'cars') {
     for (const [k, title, price] of [[-2.65, 'SABIÁ 1.0', 'R$ 4.000'], [0.05, 'TUCANO SUV', 'R$ 22.000']]) {
       const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), carPoster(title, price));

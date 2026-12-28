@@ -10,7 +10,7 @@ const std = (c, roughness = 0.6, metalness = 0) => (mats[c + roughness + metalne
 const paint = (c) => (mats['p' + c] ||= new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 }));
 const cached = (k, f) => (geos[k] ||= f());
 const rbox = (w, h, d, r = 0.02) => cached(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, r));
-const glass = () => (mats.glass ||= new THREE.MeshPhysicalMaterial({ color: '#1d2d38', roughness: 0.03, metalness: 0.45, transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.6 })), black = () => std('#121315', 0.75), chrome = () => std('#d5d9dd', 0.18, 0.95);
+export const glass = () => (mats.glass ||= new THREE.MeshPhysicalMaterial({ color: '#1d2d38', roughness: 0.03, metalness: 0.45, transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.6 })), black = () => std('#121315', 0.75), chrome = () => std('#d5d9dd', 0.18, 0.95);
 const lamp = (c, glow) => (mats['l' + c] ||= new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: glow, roughness: 0.15, metalness: 0.2 }));
 
 function add(g, geo, mat, x = 0, y = 0, z = 0) {
@@ -331,13 +331,19 @@ export function buildBike(g, color) {
 // motorista sentado (volante à esquerda)
 const SKIN = ['#c68a63', '#8d5a3b', '#e0ac86', '#6b4330'], SHIRT = ['#2f4a6b', '#e6e4de', '#7a2e2e', '#2e3033', '#3f6b4a'];
 let drivers = 0;
-export function buildDriver(g, kind, style, me = false) {
+export function driverEye(kind, style) {
+  const m = MODELS[kind === 'police' ? 'suv' : kind === 'taxi' ? 'sedan' : style], z = m.cab.at(-1)[0] - 1.23;
+  return new THREE.Vector3(-0.37, at(m.body, z, 1) + 0.45, z + 0.18);
+}
+
+export function buildDriver(g, kind, style, me = false, head = g) {
   const name = kind === 'police' ? 'suv' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name], n = drivers++;
   const z = m.cab.at(-1)[0] - 1.23, belt = at(m.body, z, 1);
   if (me) drivers = n;
   const skin = std(SKIN[me ? 1 : n % 4], 0.6), shirt = std(me ? '#17181a' : kind === 'police' ? '#15171b' : SHIRT[n % 5], 0.85);
   add(g, rbox(0.42, 0.34, 0.22, 0.1), shirt, -0.37, belt + 0.15, z - 0.02);
-  add(g, cached('head', () => new THREE.SphereGeometry(0.125, 16, 12).scale(0.92, 1.12, 1)), skin, -0.37, belt + 0.43, z + 0.02);
-  add(g, cached('hair', () => new THREE.SphereGeometry(0.133, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.94, 1.12, 1.02)), std(n % 3 ? '#1d1612' : '#4a3322', 0.9), -0.37, belt + 0.445, z + 0.005);
+  add(head, cached('head', () => new THREE.SphereGeometry(0.125, 16, 12).scale(0.92, 1.12, 1)), skin, -0.37, belt + 0.43, z + 0.02);
+  add(head, cached('hair', () => new THREE.SphereGeometry(0.133, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.94, 1.12, 1.02)), std(n % 3 ? '#1d1612' : '#4a3322', 0.9), -0.37, belt + 0.445, z + 0.005);
   for (const s of [-1, 1]) add(g, rbox(0.09, 0.09, 0.5, 0.04), shirt, -0.37 + s * 0.19, belt + 0.14, z + 0.27).rotation.x = -0.12;
+  for (const s of [-1, 1]) add(g, rbox(0.075, 0.065, 0.1, 0.03), skin, -0.37 + s * 0.15, belt + 0.19, z + 0.56);
 }

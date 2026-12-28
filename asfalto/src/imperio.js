@@ -1,0 +1,187 @@
+// A carreira na Família: ligações do chefe, serviços com rota no mapa, bens por cargo e lavagem de dinheiro.
+import * as THREE from 'three';
+import { RANKS, BUSINESSES, HQS } from './crime.js';
+import { ground } from './terrain.js';
+
+const BOSS = 'Dom Aurélio';
+// bens liberados em cada cargo
+export const OUTFITS = [
+  { name: 'Camiseta preta', rank: 0, price: 0 },
+  { name: 'Camisa rubro do bairro', rank: 0, price: 250, shirt: '#a8121c' },
+  { name: 'Jaqueta de couro', rank: 1, price: 900, shirt: '#6b3a1f', sleeves: '#6b3a1f' },
+  { name: 'Camisa social azul', rank: 2, price: 1500, shirt: '#5b8fd6', sleeves: '#5b8fd6', pants: '#c9b892' },
+  { name: 'Terno preto', rank: 3, price: 5000, shirt: '#24262c', sleeves: '#24262c', pants: '#24262c' },
+  { name: 'Terno branco do Chefão', rank: 5, price: 12000, shirt: '#eeeae0', sleeves: '#eeeae0', pants: '#eeeae0' },
+];
+export const FLEET = [
+  { name: 'Moto preta da Família', rank: 1, price: 1800, kind: 'moto', color: '#0d0e10' },
+  { name: 'Sedã de vidro escuro', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
+  { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
+  { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#7a0d14' },
+];
+export const JET = { rank: 3, price: 40000, rent: 300 };
+
+// serviços do chefe: cada etapa é um ponto do mapa
+const JOBS = [
+  { min: 0, title: 'Entrega discreta', call: 'Tenho um pacote no Porto. Pega e deixa na banca do Nestor. Sem parar pra conversa.', steps: [['Pegue o pacote no porto', -262, 40], ['Entregue na banca do Seu Nestor', -187, 40]], dirty: 900, respect: 70 },
+  { min: 0, title: 'Cobrança', call: 'O pessoal da orla está atrasado. Passa lá, recolhe e traz na sede.', steps: [['Cobre no quiosque da orla', 60, 110], ['Passe na Vila Aurora', 20, -165], ['Leve o dinheiro à sede', -37, 40]], dirty: 1500, respect: 90 },
+  { min: 1, title: 'Carro quente', call: 'Tem polícia farejando. Sai daqui, despista e me espera na Vila.', wanted: 2, steps: [['Despiste a polícia'], ['Esconda-se na Vila Aurora', 90, -165]], dirty: 2500, respect: 140 },
+  { min: 1, title: 'Acerto de contas', call: 'Os Corvos montaram banca na Vila. Vai lá e bota eles pra correr.', steps: [['Expulse os Corvos da Vila', 60, -165, 4]], dirty: 3000, respect: 180 },
+  { min: 2, title: 'Carregamento na estrada', call: 'Uma carga precisa chegar em Aparecida. Depois volta por Resende.', steps: [['Carregue no porto', -262, 40], ['Entregue em Aparecida', 1500, -40], ['Busque o pagamento em Resende', 820, -40]], dirty: 7000, respect: 300 },
+  { min: 3, title: 'Negócio em São Paulo', call: 'O pessoal de São Paulo quer conversar. Leva a mala até lá.', steps: [['Pegue a mala na sede', -37, 40], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 15000, respect: 500 },
+];
+
+export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, nodes, api }) {
+  const s = { outfit: 0, outfits: [0], fleet: [], jet: false, done: 0 };
+  let job = null, ringing = 0, next = 45, offer = null, route = [], routeTimer = 0;
+
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 40, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#c04dff', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
+  beam.visible = false; scene.add(beam);
+  // setas no asfalto indicando o caminho
+  const arrowShape = new THREE.Shape(); [[0, 1], [0.9, -0.2], [0.45, -0.2], [0, 0.35], [-0.45, -0.2], [-0.9, -0.2]].forEach(([x, y], i) => (i ? arrowShape.lineTo(x, y) : arrowShape.moveTo(x, y)));
+  const arrows = new THREE.InstancedMesh(new THREE.ShapeGeometry(arrowShape).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5cf0', toneMapped: false, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }), 40);
+  arrows.frustumCulled = false; arrows.count = 0; scene.add(arrows);
+  const dummy = new THREE.Object3D();
+
+  // caminho pelas ruas (menor distância entre cruzamentos)
+  const closest = (x, z) => nodes.reduce((a, n) => (Math.hypot(n.x - x, n.z - z) < Math.hypot(a.x - x, a.z - z) ? n : a));
+  function path(from, to) {
+    const a = closest(from.x, from.z), b = closest(to.x, to.z), dist = new Map([[a, 0]]), prev = new Map(), open = [a];
+    while (open.length) {
+      open.sort((p, q) => dist.get(p) - dist.get(q));
+      const n = open.shift();
+      if (n === b) break;
+      for (const k of n.next) {
+        const d = dist.get(n) + Math.hypot(k.x - n.x, k.z - n.z);
+        if (d < (dist.get(k) ?? Infinity)) { dist.set(k, d); prev.set(k, n); open.push(k); }
+      }
+    }
+    const out = [b];
+    while (prev.has(out[0])) out.unshift(prev.get(out[0]));
+    // não volta para trás quando já passou do primeiro cruzamento
+    if (out.length > 1 && Math.hypot(out[1].x - from.x, out[1].z - from.z) < Math.hypot(out[1].x - out[0].x, out[1].z - out[0].z)) out.shift();
+    return [{ x: from.x, z: from.z }, ...out, { x: to.x, z: to.z }];
+  }
+  function drawArrows(t) {
+    let n = 0, gone = (t * 6) % 5;
+    for (let i = 1; i < route.length && n < 40; i++) {
+      const a = route[i - 1], b = route[i], len = Math.hypot(b.x - a.x, b.z - a.z);
+      for (; gone < len && n < 40; gone += 5) {
+        const x = a.x + ((b.x - a.x) * gone) / len, z = a.z + ((b.z - a.z) * gone) / len;
+        dummy.position.set(x, ground(x, z) + 0.32, z); dummy.rotation.set(0, Math.atan2(b.x - a.x, b.z - a.z), 0); dummy.scale.setScalar(1.45);
+        dummy.updateMatrix(); arrows.setMatrixAt(n++, dummy.matrix);
+      }
+      gone -= len;
+    }
+    arrows.count = n; arrows.instanceMatrix.needsUpdate = true;
+  }
+
+  function step() {
+    const st = job.data.steps[job.i];
+    say(st[0], 3);
+    beam.visible = st.length > 1;
+    if (st.length > 1) beam.position.set(st[1], 20, st[2]);
+    job.group = st[3] ? api.spawnFoes(st[1], st[2], st[3]) : null;
+    if (job.i === 0 && job.data.wanted) api.addWanted(job.data.wanted);
+    routeTimer = 0;
+  }
+  function finish(ok, text) {
+    if (ok) {
+      const d = job.data;
+      api.dirty(d.dirty); api.gain(d.respect); s.done++;
+      say(`${BOSS}: "Bom trabalho." +R$ ${d.dirty} (dinheiro sujo) · +${d.respect} respeito`, 4); beep(900);
+    } else say(text, 3);
+    job = null; beam.visible = false; arrows.count = 0; route = []; next = 60; api.save();
+  }
+
+  function pickJob() {
+    const r = api.rank(), list = JOBS.filter((j) => j.min <= r);
+    return list[(s.done + Math.floor(Math.random() * 2)) % list.length];
+  }
+  function answer() {
+    ringing = 0; offer ||= pickJob();
+    showMenu([`📞 ${BOSS}: "${offer.call}"`, [
+      [`Aceitar: ${offer.title} (R$ ${offer.dirty} sujo, +${offer.respect} respeito)`, () => { job = { data: offer, i: 0 }; offer = null; closeMenu(); step(); }],
+      ['Agora não', () => { offer = null; next = 90; closeMenu(); }],
+    ]]);
+  }
+
+  // ---------- menu do império ----------
+  function buy(price, rank, then) {
+    if (api.rank() < rank) return say(`Exige o cargo de ${RANKS[rank].name}`, 2);
+    if (api.money() < price) return say('Dinheiro insuficiente', 1.5);
+    api.pay(-price); then(); beep(700); api.save();
+  }
+  const lock = (rank) => (api.rank() < rank ? `🔒 ${RANKS[rank].name} · ` : '');
+  function goods() {
+    const r = api.rank();
+    showMenu([`Império · ${RANKS[r].name} · dinheiro sujo R$ ${api.dirtyMoney()}`, [
+      ['Roupas', () => setTimeout(wardrobe)],
+      ['Veículos e jatinho', () => setTimeout(garage)],
+      [`Empresas (${api.owned().size}/${BUSINESSES.length}) · como lavar`, () => { closeMenu(); say('Compre comércios (círculos verdes) e lave o dinheiro sujo na porta de cada um', 5); }],
+    ]]);
+  }
+  function wardrobe() {
+    showMenu(['Guarda-roupa', OUTFITS.map((o, i) => [
+      s.outfits.includes(i) ? `Vestir ${o.name}${s.outfit === i ? ' ✓' : ''}` : `${lock(o.rank)}${o.name} — R$ ${o.price}`,
+      () => {
+        const wear = () => { s.outfit = i; api.outfit(o); api.save(); say(`Vestindo: ${o.name}`, 1.5); };
+        if (s.outfits.includes(i)) wear(); else buy(o.price, o.rank, () => { s.outfits.push(i); wear(); });
+        closeMenu();
+      },
+    ])]);
+  }
+  function garage() {
+    showMenu(['Garagem da Família', [
+      ...FLEET.map((v, i) => [
+        s.fleet.includes(i) ? `Chamar ${v.name}` : `${lock(v.rank)}${v.name} — R$ ${v.price}`,
+        () => {
+          if (s.fleet.includes(i)) api.deliver(v); else buy(v.price, v.rank, () => { s.fleet.push(i); api.deliver(v); });
+          closeMenu();
+        },
+      ]),
+      [s.jet ? 'Jatinho da Família: seu, no aeroporto ✓' : `${lock(JET.rank)}Comprar o jatinho — R$ ${JET.price}`,
+        () => { if (!s.jet) buy(JET.price, JET.rank, () => { s.jet = true; say('O jatinho é seu: está na pista do aeroporto', 3); }); closeMenu(); }],
+    ]]);
+  }
+
+  return {
+    state: s, answer, goods,
+    get job() { return job; }, get ringing() { return ringing > 0; }, get route() { return route; },
+    target: () => job && job.data.steps[job.i].length > 1 ? job.data.steps[job.i] : null,
+    callBoss() { if (job) { closeMenu(); return say(`Você já está no serviço: ${job.data.title}`, 2); } offer = null; answer(); },
+    cancel() { if (job) finish(false, `${BOSS}: "Depois a gente conversa."`); },
+    fail() { if (job) finish(false, 'Serviço da Família perdido'); },
+    update(dt, pos, t) {
+      if (!job) {
+        arrows.count = 0;
+        if (ringing > 0) { ringing -= dt; if (Math.floor(ringing * 2) % 4 === 0 && Math.floor((ringing + dt) * 2) % 4 !== 0) beep(1250); if (ringing <= 0) { next = 120; offer = null; } }
+        else if (api.free() && (next -= dt) <= 0) { ringing = 20; offer = pickJob(); beep(1250); }
+        return ringing > 0 ? `📱 ${BOSS} está ligando · aperte P para atender` : '';
+      }
+      const st = job.data.steps[job.i];
+      let done = false;
+      if (st.length === 1) done = api.wanted() === 0;
+      else if (job.group) done = job.group.every((f) => f.dead);
+      else done = Math.hypot(pos.x - st[1], pos.z - st[2]) < 6;
+      if (done) {
+        beep(700);
+        if (++job.i >= job.data.steps.length) { finish(true); return ''; }
+        step();
+      }
+      const now = job.data.steps[job.i];
+      if (now.length > 1) {
+        if ((routeTimer -= dt) <= 0) { routeTimer = 0.5; route = path(pos, { x: now[1], z: now[2] }); }
+        drawArrows(t);
+      } else { route = []; arrows.count = 0; }
+      return `📱 ${job.data.title}: ${now[0]}${now.length > 1 ? ` · ${Math.round(Math.hypot(pos.x - now[1], pos.z - now[2]))} m` : ''}`;
+    },
+    data: () => ({ ...s }),
+    restore(d = {}) {
+      Object.assign(s, { outfit: d.outfit || 0, outfits: d.outfits || [0], fleet: d.fleet || [], jet: !!d.jet, done: d.done || 0 });
+      job = null; ringing = 0; next = 45; beam.visible = false; arrows.count = 0; route = [];
+      api.outfit(OUTFITS[s.outfit]);
+    },
+  };
+}

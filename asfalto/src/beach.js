@@ -12,20 +12,29 @@ export function buildBeach({ box, add, solid, rnd, mountain }) {
     add(new THREE.ConeGeometry(1.5, 0.6, 12), c1, x, 2.55, z);
     add(new THREE.ConeGeometry(0.75, 0.32, 12), '#ffffff', x, 2.75, z);
   };
-  const chair = (x, z, c) => {
-    box(x, z, 0.7, 0.08, 0.7, c, 0.55);
-    add(new THREE.BoxGeometry(0.7, 0.9, 0.07).rotateX(0.5), c, x, 1, z - 0.55);
-    for (const s of [-0.3, 0.3]) box(x + s, z, 0.05, 0.45, 0.7, '#999', 0.15);
+  const chair = (x, z, c) => {                                   // cadeira de praia: lona e tubos de alumínio
+    add(new THREE.BoxGeometry(0.52, 0.025, 0.55).rotateX(-0.1), c, x, 0.43, z);
+    add(new THREE.BoxGeometry(0.52, 0.72, 0.025).rotateX(-0.5), c, x, 0.74, z - 0.43);
+    for (const s of [-0.29, 0.29]) {
+      add(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 5).rotateX(-0.5), '#c9ced3', x + s, 0.6, z - 0.3);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 5).rotateX(0.35), '#c9ced3', x + s, 0.3, z + 0.2);
+      box(x + s, z, 0.05, 0.03, 0.6, '#c9ced3', 0.52);
+    }
   };
 
-  // cadeiras, cangas e guarda-sóis
-  for (let i = 0; i < 150; i++) {
-    const x = -335 + rnd() * 515, z = 134 + rnd() * 23;
+  // fileiras de guarda-sóis com cadeiras, uma cor por barraca, e cangas soltas na frente
+  const tents = ['#e8503c', '#f08a24', '#2f74c0', '#e8503c', '#f2b632'];
+  for (const [row, z] of [153.5, 157.8, 162].entries())
+    for (let x = -330 + row * 1.6; x < 176; x += 4.6) {
+      if (Math.abs(x - PIER.x) < 7 || rnd() < 0.08) continue;
+      const c = tents[Math.floor((x + 330) / 38) % tents.length], px = x + (rnd() - 0.5) * 0.8, pz = z + (rnd() - 0.5) * 0.9;
+      umbrella(px, pz, c);
+      chair(px - 0.75, pz + 0.3, c); chair(px + 0.75, pz + 0.1, c);
+    }
+  for (let i = 0; i < 70; i++) {
+    const x = -335 + rnd() * 515, z = 133 + rnd() * 9, c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d', '#ff8fab', '#80ed99']);
     if (Math.abs(x - PIER.x) < 6) continue;
-    const c = pick(['#e63946', '#ffd23f', '#2a9d8f', '#457b9d', '#ff8fab', '#80ed99']);
-    if (i % 3 === 0) umbrella(x, z, c);
-    else if (i % 3 === 1) chair(x, z, c);
-    else { box(x, z, 1.1, 0.04, 2.1, c, 0.16); box(x, z, 1.1, 0.045, 0.35, '#fff', 0.16); }
+    box(x, z, 1.1, 0.04, 2.1, c, 0.16); box(x, z, 1.1, 0.045, 0.35, '#fff', 0.16);
   }
   // quiosques no calçadão
   for (const x of [-290, -205, -120, -20, 80, 150]) {
@@ -93,22 +102,9 @@ export function animatedSea(scene) {
       g.position.set(x, 0, z); g.rotation.y = i * 1.3; scene.add(g);
       return g;
     });
-  const foam = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(560, 0.9, 220, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, depthWrite: false }));
-    const p = m.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) / 7) * 0.7 + Math.sin(p.getX(i) / 2.3) * 0.25);
-    scene.add(m);
-    return m;
-  });
   let t = 0;
   return (dt) => {
     t += dt;
     boats.forEach((b, i) => { b.position.y = Math.sin(t * 1.3 + i) * 0.18; b.rotation.z = Math.sin(t + i * 2) * 0.05; });
-    foam.forEach((f, i) => {
-      const k = (t / 7 + i / 3) % 1;                       // cada onda chega e some
-      f.position.set(-75, 0.19, 173 - k * 10);
-      f.material.opacity = Math.sin(k * Math.PI) * 0.85;
-    });
   };
 }

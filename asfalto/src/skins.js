@@ -1,6 +1,7 @@
 // Pessoas realistas: avatares Microsoft Rocketbox (licença MIT) vestidos por cima dos bonecos do jogo.
 // Só os mais próximos ganham o modelo detalhado; ao longe continua o boneco simples.
 import * as THREE from 'three';
+import { buildGun } from './armas.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { accessorize } from './acessorios.js';
@@ -43,6 +44,7 @@ export async function loadSkins() {
     models[name] = scene;
   }));
   ready = true;
+  if (outfit) paintOutfit();
 }
 
 function pickLook({ female, beach }) {
@@ -50,12 +52,41 @@ function pickLook({ female, beach }) {
   if (beach) return female ? 'BeachF' : 'BeachM';
   return female ? ['F01', 'F05', 'F12'][n % 3] : ['M05', 'M07', 'M08', 'M12', 'Delivery'][n % 5];
 }
+// troca de roupa: repinta camiseta, mangas e calça na textura do corpo do protagonista
+let outfit = null, original = null;
+export function setOutfit(o) { outfit = o; if (ready) paintOutfit(); }
+function paintOutfit() {
+  let mat;
+  models.Nando.traverse((n) => { if (n.isMesh) for (const x of [].concat(n.material)) if (x.name === 'body') mat = x; });
+  if (!mat?.map) return;
+  original ||= mat.map;
+  if (!outfit?.shirt && !outfit?.pants) { mat.map = original; return; }
+  const img = original.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const k = img.width / 1024;
+  const paint = (x, y, w, h, color, test, gain) => {
+    if (!color) return;
+    const rgb = new THREE.Color(color).convertLinearToSRGB(), d = g.getImageData(x * k, y * k, w * k, h * k), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const lum = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
+      if (!test(lum, a[i], a[i + 2])) continue;
+      const f = gain(lum);
+      a[i] = rgb.r * 255 * f; a[i + 1] = rgb.g * 255 * f; a[i + 2] = rgb.b * 255 * f;
+    }
+    g.putImageData(d, x * k, y * k);
+  };
+  const cloth = (lum) => lum > 4 && lum < 60, shade = (lum) => Math.min(1.25, 0.55 + lum / 40);
+  paint(330, 112, 366, 830, outfit.shirt, cloth, shade);
+  for (const x of [0, 700]) paint(x, 425, 324, 175, outfit.sleeves, cloth, shade);
+  for (const x of [0, 744]) paint(x, 590, 280, 404, outfit.pants, (lum) => lum > 8, (lum) => Math.min(1.2, 0.5 + lum / 160));
+  const t = original.clone(); t.image = c; t.source = new THREE.Source(c); t.needsUpdate = true;
+  mat.map = t; mat.needsUpdate = true;
+}
+
 export function register(group, opts) {
   group.userData.look ||= pickLook(opts);
   people.push(group);
 }
-
-const metal = new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.4, metalness: 0.7 });
 
 function dress(g) {
   const name = g.userData.look, model = SkeletonUtils.clone(models[name]);
@@ -158,8 +189,9 @@ export function updateSkins(dt, center, limit) {
     }
     if (s.head) s.head.scale.setScalar(g.userData.fp ? 0.01 : 1);
     // arma na mão e braço esticado ao atirar
-    if (g.userData.gun && !s.gun && s.hand) {
-      s.gun = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.3), metal);
+    if (g.userData.gun && s.hand && (!s.gun || s.weapon !== g.userData.weapon)) {
+      if (s.gun) s.gun.removeFromParent();
+      s.gun = buildGun(g.userData.weapon); s.weapon = g.userData.weapon;
       s.holder.add(s.gun);
     }
     g.userData.aiming = Math.max(0, (g.userData.aiming || 0) - dt);
@@ -170,7 +202,9 @@ export function updateSkins(dt, center, limit) {
     if (s.gun) {
       s.holder.updateWorldMatrix(true, true);
       s.gun.position.copy(s.holder.worldToLocal(s.hand.getWorldPosition(v)));
-      s.gun.position.y -= 0.03; s.gun.position.z += 0.1;
+      s.gun.position.y -= 0.035; s.gun.position.z += 0.04;
+      s.gun.rotation.x = g.userData.aiming > 0 ? 0 : s.weapon ? 0.75 : 1.35;   // abaixada quando não atira
+      s.gun.visible = !g.userData.ride && !g.userData.sit && !g.userData.fp;
     }
   }
 }
