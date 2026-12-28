@@ -46,3 +46,7 @@ Céu e texturas: [Poly Haven](https://polyhaven.com) (CC0). Oclusão de ambiente
 - Comércios comprados lavam o dinheiro sujo na porta.
 - **Jatinho** na pista: W potência, A/D curva, Espaço sobe, Shift desce. **Voo comercial** no embarque.
 - **T**: alterna dia e fim de tarde.
+
+## Celular (tecla P)
+Comandar capangas · Chamar o motorista · Invadir um território · Namoradas e contatos · Soltar fogos.
+Armado e a pé, a mira aparece na tela (vermelha quando travada num alvo); **F** ou clique atira.

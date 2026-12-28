@@ -1,5 +1,6 @@
 // Armas, combate, máfia e negócios. Tudo fictício e sem sangue.
 import * as THREE from 'three';
+import { createCombat } from './combate.js';
 import { solids } from './world.js';
 import { ground } from './terrain.js';
 import { buildGun } from './armas.js';
@@ -39,6 +40,7 @@ const INCOME_EVERY = 30;
 export function createCrime({ scene, player, people, camera, api, say, beep, shotSound, closeMenu }) {
   const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0 };
   const foes = [], crew = [];
+  let order = 'proteger', post = null;
   let cooldown = 0, hurtAgo = 99, income = 0, activeTurf = -1, boss = null, bossDown = false;
 
   // ---------- marcos no mapa ----------
@@ -67,10 +69,12 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     return { l, t: 0 };
   });
   let next = 0;
+  const fx = createCombat(scene);
   function tracer(a, x, z) {
     const tr = tracers[next++ % tracers.length], p = tr.l.geometry.attributes.position;
     p.setXYZ(0, a.x, ground(a.x, a.z) + 1.35, a.z); p.setXYZ(1, x, ground(x, z) + 1.3, z); p.needsUpdate = true;
     tr.l.visible = true; tr.t = 0.06;
+    fx.muzzle(a, { x, z });
   }
   function clear(a, b) {
     const d = Math.hypot(b.x - a.x, b.z - a.z);
@@ -97,13 +101,15 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     collide(mesh.position, 0.5);
     return { mesh, type, hp, cd: 1 + Math.random(), down: 0, dead: 0 };
   }
-  function hurt(p, dmg, byPlayer = true) {
+  function hurt(p, dmg, byPlayer = true, from = player.mesh.position) {
     if (p.dead) return;
+    fx.hit(p.mesh, from);
+    if (p.cd !== undefined) p.cd = Math.max(p.cd, 0.6);
     p.hp = (p.hp ?? 60) - dmg;
     if (byPlayer && !p.type) api.addWanted(api.wanted() ? 0 : 1);
     if (p.hp > 0) return;
     p.dead = p.type ? 8 : 30;
-    p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.y = ground(p.mesh.position.x, p.mesh.position.z) + 0.25;
+    fx.die(p, from);
     if (p.type === 'cop') api.addWanted(1);
     else if (!p.type && byPlayer) api.addWanted(1);
     else if (p.type === 'foe') { gain(20); api.pay(60); }
@@ -117,13 +123,8 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   }
   const rank = () => RANKS.reduce((r, x, i) => (s.respect >= x.at ? i : r), 0);
 
-  function shoot() {
-    const w = WEAPONS[s.weapon];
-    if (!w || cooldown > 0 || player.car?.kind === 'police') return;
-    if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
-    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.();
-    const from = player.mesh.position, h = player.car ? player.car.h : player.h;
-    // mira assistida: o alvo mais à frente e à vista
+  // mira assistida: o alvo mais à frente e à vista
+  function pick(w, from, h) {
     let best = null, score = Infinity;
     for (const p of [...foes, ...people]) {
       if (p.dead) continue;
@@ -135,12 +136,32 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       const value = a * 25 + d * 0.3 - (p.type ? 12 : 0);
       if (a < limit && value < score && clear(from, p.mesh.position)) { score = value; best = p; }
     }
+    return best;
+  }
+  // onde desenhar a mira: no alvo travado ou à frente
+  function aim() {
+    const w = WEAPONS[s.weapon];
+    if (!w || player.car) return null;
+    const from = player.mesh.position, h = player.h, best = pick(w, from, h);
+    if (best) return { x: best.mesh.position.x, y: best.mesh.position.y + 1.3, z: best.mesh.position.z, locked: true };
+    const x = from.x + Math.sin(h) * 16, z = from.z + Math.cos(h) * 16;
+    return { x, y: ground(x, z) + 1.35, z, locked: false };
+  }
+
+  function shoot() {
+    const w = WEAPONS[s.weapon];
+    if (!w || cooldown > 0 || player.car?.kind === 'police') return;
+    if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
+    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.();
+    const from = player.mesh.position, h = player.car ? player.car.h : player.h;
+    const best = pick(w, from, h);
     if (best) {
       const t = best.mesh.position, d = Math.hypot(t.x - from.x, t.z - from.z);
       if (!player.car) { player.h = Math.atan2(t.x - from.x, t.z - from.z); player.mesh.rotation.y = player.h; }
       tracer(from, t.x, t.z);
       if (Math.random() < 1 - (d / w.range) * 0.3) hurt(best, w.dmg * (w.shots > 1 ? w.shots * (1 - d / w.range) + 1 : 1));
     } else {
+      fx.miss(from.x + Math.sin(h) * Math.min(w.range, 22), from.z + Math.cos(h) * Math.min(w.range, 22));
       for (let i = 0; i < w.shots; i++) {
         const a = h + (Math.random() - 0.5) * (w.shots > 1 ? 0.3 : 0.05);
         tracer(from, from.x + Math.sin(a) * w.range, from.z + Math.cos(a) * w.range);
@@ -153,6 +174,8 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (player.car) n *= 0.4;
     const soak = Math.min(s.armor, n * 0.7);
     s.armor -= soak; s.hp -= n - soak; hurtAgo = 0;
+    const veil = document.getElementById('hurt');
+    veil.style.transition = 'none'; veil.style.opacity = Math.min(1, 0.35 + n / 14); void veil.offsetWidth; veil.style.transition = 'opacity .7s'; veil.style.opacity = 0;
     if (s.hp > 0) return;
     say('VOCÊ FOI ABATIDO', 3);
     s.hp = 100; s.armor = 0;
@@ -184,17 +207,30 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (f.cd > 0) return;
     f.cd = f === boss ? 0.45 : f.type === 'cop' ? 2 + Math.random() : 1.1 + Math.random() * 0.6;
     shotSound(0, 0.4); tracer(m.position, target.x, target.z);
-    if (Math.random() > (f.type === 'cop' ? 0.3 : 0.45)) return;
-    if (mate) { mate.hp -= 9; if (mate.hp <= 0) { mate.dead = 8; mate.mesh.rotation.x = -Math.PI / 2; mate.mesh.position.y = 0.25; s.crew--; } }
+    if (Math.random() > (f.type === 'cop' ? 0.3 : 0.45)) return fx.miss(target.x + (Math.random() - 0.5) * 2.4, target.z + (Math.random() - 0.5) * 2.4);
+    if (mate) { fx.hit(mate.mesh, m.position); mate.hp -= 9; if (mate.hp <= 0) { mate.dead = 8; fx.die(mate, m.position); s.crew--; } }
     else damage(f === boss ? 9 : f.type === 'cop' ? 4 : 6);
   }
 
   function crewAI(dt, c, i, pos) {
     const m = c.mesh;
+    if (c.away !== undefined) {                        // fora, cumprindo uma ordem
+      m.visible = false; c.away -= dt;
+      if (c.away <= 0) { const back = c.back; c.away = c.back = undefined; m.position.set(pos.x + 2, 0, pos.z + 2); back?.(); }
+      return;
+    }
+    c.cd -= dt;
+    // viatura na cola: atira nos pneus até ela sair da perseguição
+    const car = order === 'proteger' && api.wanted() ? api.patrols().find((q) => !q.out && q.pos.distanceTo(pos) < 30) : null;
+    if (car && c.cd <= 0) {
+      c.cd = 0.9; shotSound(0, 0.3); tracer(m.visible ? m.position : pos, car.pos.x, car.pos.z);
+      if (Math.random() < 0.5 && (car.hits = (car.hits || 0) + 1) >= 4) { car.out = 14; car.hits = 0; say('Seu capanga furou os pneus da viatura', 2.5); }
+    }
     m.visible = !player.car;
     if (player.car) { m.position.set(pos.x, 0, pos.z); return; }
     const enemy = foes.find((f) => !f.dead && f.mesh.position.distanceTo(m.position) < 24 && clear(m.position, f.mesh.position));
-    const gx = pos.x + Math.cos(i * 2.1) * 3, gz = pos.z + Math.sin(i * 2.1) * 3;
+    const base = order === 'esperar' && post ? post : pos;
+    const gx = base.x + Math.cos(i * 2.1) * 3, gz = base.z + Math.sin(i * 2.1) * 3;
     const d = Math.hypot(gx - m.position.x, gz - m.position.z);
     if (d > 45) m.position.set(gx, 0, gz);
     if (d > 2) {
@@ -204,13 +240,13 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       collide(m.position, 0.5);
       c.phase = (c.phase || 0) + dt * speed * 2; walk(m, c.phase);
     } else walk(m, 0);
-    c.cd -= dt;
     if (!enemy) return;
     m.rotation.y = Math.atan2(enemy.mesh.position.x - m.position.x, enemy.mesh.position.z - m.position.z);
     aimPose(m);
     if (c.cd > 0) return;
     c.cd = 0.9; shotSound(0, 0.3); tracer(m.position, enemy.mesh.position.x, enemy.mesh.position.z);
-    if (Math.random() < 0.6) hurt(enemy, 22);
+    if (Math.random() < 0.6) hurt(enemy, 22, true, m.position);
+    else fx.miss(enemy.mesh.position.x + (Math.random() - 0.5) * 2, enemy.mesh.position.z + (Math.random() - 0.5) * 2);
   }
 
   const remove = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
@@ -225,6 +261,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   }
 
   function update(dt, pos) {
+    fx.update(dt);
     cooldown -= dt; hurtAgo += dt;
     if (hurtAgo > 6 && s.hp < 100) s.hp = Math.min(100, s.hp + 6 * dt);
     for (const t of tracers) if (t.l.visible && (t.t -= dt) <= 0) t.l.visible = false;
@@ -270,7 +307,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       crewAI(dt, c, i, pos);
     }
     for (const p of people) {
-      if (p.dead && (p.dead -= dt) <= 0) { p.dead = 0; p.hp = 60; p.mesh.rotation.x = 0; p.t = Math.random(); }
+      if (p.dead && (p.dead -= dt) <= 0) { p.dead = 0; p.hp = 60; p.mesh.rotation.x = p.mesh.rotation.z = 0; p.mesh.position.y = 0; p.t = Math.random(); }
     }
 
     income += dt;
@@ -325,7 +362,14 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
         foes.push(f); return f;
       });
     },
-    state: s, foes, crew, update, shoot, damage, hurt, menu, gain, rank,
+    // capangas que entram junto numa invasão
+    order(kind) { order = kind; post = kind === 'esperar' ? player.mesh.position.clone() : null; },
+    get orderName() { return order; },
+    ready: () => crew.filter((c) => !c.dead && c.away === undefined),
+    // manda um capanga fazer algo; back() roda quando ele voltar
+    send(seconds, back) { const c = crew.find((q) => !q.dead && q.away === undefined); if (!c) return false; c.away = seconds; c.back = back; return true; },
+    reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
+    state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank,
     switchWeapon() {
       const have = Object.keys(s.ammo).map(Number).sort();
       if (!have.length) return say('Compre uma arma na armaria', 1.5);

@@ -14,6 +14,9 @@ import { createEmpire, JET } from './imperio.js';
 import { createHomes } from './imoveis.js';
 import { createMap } from './mapa.js';
 import { buildBeyond, AIRPORTS } from './alem.js';
+import { buildStreets, mustStop } from './ruas.js';
+import { buildPublic } from './predios.js';
+import { createEvents } from './eventos.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -21,7 +24,7 @@ import { createImpacts } from './impacto.js';
 import { sitters, VILA } from './vila.js';
 import { TOWNS } from './cidades.js';
 import { createCity } from './cidade.js';
-import { createCrime, TURFS, BUSINESSES, ARMORIES, HQS } from './crime.js';
+import { createCrime, TURFS, RANKS, BUSINESSES, ARMORIES, HQS } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -59,6 +62,8 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 const animateWorld = buildWorld(scene);
 buildBeyond(scene);
+const streets = buildStreets(scene);
+const publics = buildPublic(scene);
 
 // garoa paulistana
 const drops = new Float32Array(1500 * 3);
@@ -184,6 +189,7 @@ const crime = createCrime({
     money: () => money, pay: (n) => (money += n), wanted: () => wanted, addWanted: (n) => n && addWanted(n),
     save: () => save(), die: () => knockout(), shot: () => hand.kick(),
     dirtyMoney: () => city.state.dirty,
+    patrols: () => cops,
     launder: (lot, rate) => { city.state.dirty -= lot; money += Math.round(lot * rate); crime.gain(Math.round(lot / 100)); save(); },
     hq: () => [['Império: roupas, veículos e jatinho', () => setTimeout(empire.goods)], ['Falar com o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Quadro de serviços (cargas e alvos)', () => setTimeout(empire.board)]],
   },
@@ -242,7 +248,38 @@ const marker = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 30, 20, 1, tr
   new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
 scene.add(marker);
 
-function say(text, secs = 2.5) { $('msg').textContent = text; msgTime = secs; }
+let lastSaid = '';
+function say(text, secs = 2.5) {
+  $('msg').textContent = text; msgTime = secs; lastSaid = text; $('msg').classList.toggle('long', text.length > 34);
+  if (!openAt) return;                       // com o menu aberto a resposta aparece dentro dele
+  let reply = $('menu').querySelector('em');
+  if (!reply) { reply = document.createElement('em'); $('menu').querySelector('b')?.after(reply); }
+  reply.textContent = text;
+}
+// aviso de cada entrada e saída de dinheiro, com o motivo
+let seenMoney = null, taskKey = '';
+function tasks(list) {
+  const live = list.filter((t) => t[1]), key = JSON.stringify(live);
+  if (key === taskKey) return;
+  taskKey = key;
+  $('job').replaceChildren(...live.map(([tag, text, color]) => {
+    const row = document.createElement('span'), head = document.createElement('b');
+    head.textContent = tag; head.style.color = color; row.append(head, text); return row;
+  }));
+}
+function moneyToast() {
+  if (seenMoney === null || !started) { seenMoney = money; return; }
+  const d = money - seenMoney;
+  if (!d) return;
+  seenMoney = money;
+  const t = document.createElement('div');
+  t.className = d < 0 ? 'out' : '';
+  t.textContent = `${d > 0 ? '+' : '−'} R$ ${Math.abs(d).toLocaleString('pt-BR')}`;
+  const why = document.createElement('small'); why.textContent = msgTime > 0 ? lastSaid : d > 0 ? 'recebido' : 'pagamento'; t.append(why);
+  $('toasts').append(t);
+  setTimeout(() => t.remove(), 4500);
+  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+}
 function startMission(i) {
   mission = i;
   const m = MISSIONS[i];
@@ -343,7 +380,8 @@ function press(code) {
     if (empire.ringing) empire.answer();
     else if (openAt) closeMenu();
     else {
-      romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)],
+      romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
+        ['Comandar capangas', () => setTimeout(crewMenu)], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)],
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
     }
@@ -355,10 +393,13 @@ function press(code) {
   if (code === 'KeyN') toggleBigMap();
 }
 let openAt = null;
-function closeMenu() { $('menu').style.display = 'none'; openAt = null; }
+function closeMenu() { $('menu').style.display = 'none'; openAt = null; document.body.classList.remove('menuopen'); }
 function showMenu([title, options]) {
   const box = $('menu');
+  const before = openAt && box.querySelector('em')?.textContent;
   box.innerHTML = `<b>${title}</b>`;
+  if (before) { const reply = document.createElement('em'); reply.textContent = before; box.append(reply); }
+  document.body.classList.add('menuopen');
   options.forEach(([label, action], i) => {
     const b = document.createElement('button');
     b.textContent = `${i + 1}. ${label}`;
@@ -371,7 +412,8 @@ function showMenu([title, options]) {
 }
 function airportMenu() {
   const p = player.mesh.position;
-  const at = AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 6);
+  const hall = publics.findIndex((b) => b.kind === 'aero' && b.inside(p.x, p.z));
+  const at = hall >= 0 ? (publics[hall].x > 1000 ? 1 : 0) : AIRPORTS.findIndex((a) => Math.hypot(p.x - a.board[0], p.z - a.board[1]) < 6);
   if (player.car || at < 0) return null;
   const from = AIRPORTS[at];
   const flights = AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).map(([to, i]) => {
@@ -386,6 +428,94 @@ function airportMenu() {
     money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
   }]);
   return [`Aeroporto · ${from.name}`, flights];
+}
+// ---------- patente alta: motorista leva aonde mandar ----------
+const PATENT = 3;                                            // Chefe de Área em diante
+let chauffeur = null;
+function driverMenu() {
+  if (crime.rank() < PATENT) return say(`Motorista é para quem é ${RANKS[PATENT].name} ou mais`, 3);
+  if (player.car || trip) return say('Desça do veículo para chamar o motorista', 2);
+  const at = player.mesh.position;
+  const wanted_ = mapPoints().filter((p) => p.type !== 'cartao' && !(p.x > 4000 || p.z > 250))
+    .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z));
+  const list = [...(empire.target() ? [['Destino do serviço', { x: empire.target()[1], z: empire.target()[2], label: 'destino do serviço' }]] : []),
+    ...wanted_.filter((p, i) => wanted_.findIndex((q) => q.label === p.label) === i).map((p) => [p.label, p])];
+  showMenu(['Motorista · para onde, chefe?', list.map(([label, p]) => [`${label} · ${Math.round(Math.hypot(p.x - at.x, p.z - at.z))} m`, () => { closeMenu(); ride(p); }])]);
+}
+function ride(to) {
+  const at = player.mesh.position;
+  const car = new Vehicle(scene, 'car', at.x, at.z, player.h, '#0b0c0e', 'imperial');
+  parked.push(car);
+  const route = [...empire.path(at, to), { x: to.x, z: to.z }];
+  player.car = player.last = car; player.mesh.visible = false;
+  if (car.rider) car.rider.visible = true;
+  chauffeur = { car, route, i: 1, to };
+  say(`Motorista: "Deixa comigo, chefe." (E para descer)`, 3);
+}
+function driveChauffeur(dt) {
+  const c = chauffeur.car, next = chauffeur.route[chauffeur.i];
+  if (player.car !== c) return (chauffeur = null);
+  if (!next) { c.v = 0; say(`Chegamos: ${chauffeur.to.label}`, 2.5); chauffeur = null; return; }
+  // anda na faixa da direita, sem passar por cima do canteiro
+  const prev = chauffeur.route[chauffeur.i - 1], sx = next.x - prev.x, sz = next.z - prev.z, len = Math.hypot(sx, sz) || 1;
+  const lane = chauffeur.i < chauffeur.route.length - 1 ? ROAD / 4 : 0;
+  const dx = next.x - (sz / len) * lane - c.pos.x, dz = next.z + (sx / len) * lane - c.pos.z, gap = Math.hypot(dx, dz);
+  if (gap < 3) { chauffeur.i++; return; }
+  let diff = Math.atan2(dx, dz) - c.h; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  c.h += diff * Math.min(1, dt * 4);
+  const left = chauffeur.route.length - chauffeur.i;
+  const want = Math.abs(diff) > 0.6 ? 7 : left <= 1 ? Math.min(22, 4 + gap * 0.5) : 22;
+  c.v += THREE.MathUtils.clamp(want - c.v, -30 * dt, 9 * dt);
+  const step = Math.min(gap, c.v * dt);
+  c.pos.x += (dx / gap) * step; c.pos.z += (dz / gap) * step;
+  c.mesh.rotation.y = c.h; player.mesh.position.copy(c.pos); player.h = c.h;
+}
+const events = createEvents({ scene, player, say, api: {
+  nodes: () => nodes, pay: (n) => (money += n), gain: (n) => crime.gain(n), respect: () => crime.state.respect,
+  spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n), boom: () => shotSound(2, 0.25),
+  calm: () => !empire.job && !wanted && !player.car && !trip && !homes.current,
+} });
+// ---------- ordens para os capangas ----------
+function crewMenu() {
+  const free = crime.ready(), n = free.length;
+  if (!crime.state.crew) {
+    if (!RANKS[crime.rank()].crew) return say(`Capangas são para ${RANKS[1].name} ou mais`, 3);
+    return showMenu(['Você está sem capangas', [['Chamar os homens da Família', () => { closeMenu(); say(`${crime.reinforce()} capanga(s) chegaram`, 2.5); save(); }]]]);
+  }
+  const busy = () => say('Todos os capangas estão ocupados', 2);
+  const spot = () => { const p = player.mesh.position; return [p.x + Math.cos(player.h) * 4, p.z - Math.sin(player.h) * 4]; };
+  showMenu([`Capangas · ${n} livre(s) de ${crime.state.crew} · ordem: ${crime.orderName === 'esperar' ? 'vigiar o local' : 'me proteger'}`, [
+    ['Me proteger (atiram em rivais e na polícia)', () => { closeMenu(); crime.order('proteger'); say('Capanga: "Tô contigo, chefe."', 2.5); }],
+    ['Ficar aqui vigiando', () => { closeMenu(); crime.order('esperar'); say('Capanga: "Deixa que eu seguro aqui."', 2.5); }],
+    ['Arrumar um carro para mim', () => {
+      closeMenu();
+      if (!crime.send(12, () => {
+        const [x, z] = spot(), car = new Vehicle(scene, 'car', x, z, player.h, '#15171b', 'serrano');
+        parked.push(car); say('Capanga: "Tá na mão, chefe." Carro ao seu lado', 3);
+      })) return busy();
+      say('Capanga foi buscar um carro', 2);
+    }],
+    ['Fazer uma entrega (volta com dinheiro sujo)', () => {
+      closeMenu();
+      if (!crime.send(60, () => {
+        if (Math.random() < 0.15) return say('Capanga: "Deu ruim, chefe. Perdi a carga."', 4);
+        const pay = 1500 + Math.floor(Math.random() * 16) * 100;
+        city.state.dirty += pay; crime.gain(40); say(`Entrega feita: R$ ${pay} em dinheiro sujo`, 4); save();
+      })) return busy();
+      say('Capanga saiu para a entrega (1 min)', 2.5);
+    }],
+  ]]);
+}
+// ---------- patente alta: invadir território com os capangas ----------
+function invadeMenu() {
+  if (crime.rank() < 2) return say(`Invasão é para ${RANKS[2].name} ou mais`, 3);
+  const open = TURFS.map((t, i) => [t, i]).filter(([, i]) => !crime.state.turf.has(i));
+  showMenu([open.length ? 'Invadir território' : 'Todos os territórios já são seus', open.map(([t]) => [`${t.name} · ${t.men} rivais`, () => {
+    closeMenu();
+    const n = crime.reinforce();
+    empire.setWaypoint({ x: t.x, z: t.z, label: t.name });
+    say(`Invasão de ${t.name}: ${n} capanga(s) com você. Siga a rota ou chame o motorista`, 4);
+  }])]);
 }
 function shopEffect(fx, spot) {
   const s = crime.state;
@@ -422,7 +552,18 @@ function shopMenu() {
     money -= price; beep(700); shopEffect(fx, spot); save();
   }])];
 }
-const placeMenu = () => (player.car ? null : homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
+function stationMenu() {
+  const p = player.mesh.position, b = publics.find((q) => q.kind === 'policia' && q.inside(p.x, p.z));
+  if (!b) return null;
+  const desk = city.police();
+  if (desk[0].startsWith('Concurso')) return desk;                      // prova em andamento
+  return [b.name, [...desk[1], ['Registrar um boletim de ocorrência', () => { closeMenu(); say('Ocorrência registrada', 2); }],
+    ...(wanted ? [[`Pagar fiança e limpar a ficha — R$ ${wanted * 800}`, () => {
+      if (money < wanted * 800) return say('Dinheiro insuficiente', 1.5);
+      money -= wanted * 800; wanted = 0; closeMenu(); say('Ficha limpa', 2); save();
+    }]] : [])]];
+}
+const placeMenu = () => (player.car ? null : stationMenu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
@@ -653,7 +794,7 @@ function updateTraffic(dt, target) {
     });
     c.wait = blocked ? (c.wait || 0) + dt : 0;
     const slow = bumps.some((b) => Math.abs(c.pos.x - b.x) < 5 && Math.abs(c.pos.z - b.z) < ROAD / 2);
-    const want = blocked && c.wait < 4 ? 0 : slow ? 4 : c.cruise;  // depois de um tempo, fura o bloqueio
+    const want = mustStop(c, ux, uz) || (blocked && c.wait < 4) ? 0 : slow ? 4 : c.cruise;  // depois de um tempo, fura o bloqueio
     c.v += THREE.MathUtils.clamp(want - c.v, -15 * dt, 6 * dt);
     c.pos.x += fx * c.v * dt; c.pos.z += fz * c.v * dt;
     c.mesh.rotation.y = c.h;
@@ -694,6 +835,7 @@ function updatePolice(dt, pos) {
   while (cops.length > fleet) scene.remove(cops.pop().mesh);
   let close = Infinity;
   for (const c of cops) {
+    if (c.out > 0) { c.out -= dt; c.v = 0; c.lights.forEach((l) => (l.visible = false)); continue; }
     const dist = c.pos.distanceTo(pos);
     close = Math.min(close, dist);
     let diff = Math.atan2(pos.x - c.pos.x, pos.z - c.pos.z) - c.h;
@@ -790,6 +932,17 @@ function setGlass(clear) {
   if (clear === glassClear) return;
   glassClear = clear; glass().opacity = clear ? 0.1 : 0.62;
 }
+// mira na tela quando anda armado
+const aimPoint = new THREE.Vector3();
+function updateAim() {
+  const el = $('aim'), t = started && !trip && !impacts.fallen && !openAt ? crime.aim() : null;
+  if (t) aimPoint.set(t.x, t.y, t.z).project(camera);
+  const show = t && aimPoint.z < 1;
+  el.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  el.style.transform = `translate(${((aimPoint.x + 1) / 2) * innerWidth}px,${((1 - aimPoint.y) / 2) * innerHeight}px)`;
+  el.classList.toggle('locked', t.locked);
+}
 function updateCamera(dt) {
   if (trip) return tripCamera();
   const c = player.car, pos = c ? c.pos : player.mesh.position, h = c ? c.h : player.h;
@@ -824,8 +977,9 @@ function updateCamera(dt) {
     camera.lookAt(look); camera.up.set(0, 1, 0); first = true;
     return;
   }
-  if (!c && homes.current) {                        // dentro de casa: câmera alta, sem o telhado
-    camPos.set(pos.x - Math.sin(h) * 2.4, pos.y + homes.current.H + 3.2, pos.z - Math.cos(h) * 2.4);
+  const room = !c && (homes.current || publics.find((b) => b.inside(pos.x, pos.z)));
+  if (room) {                                       // dentro de um prédio: câmera alta, sem o telhado
+    camPos.set(pos.x - Math.sin(h) * 2.4, pos.y + room.H + 3.2, pos.z - Math.cos(h) * 2.4);
     camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 7)); first = false;
     camera.lookAt(look.set(pos.x + Math.sin(h) * 0.6, pos.y + 0.8, pos.z + Math.cos(h) * 0.6));
     return;
@@ -1026,6 +1180,7 @@ function frame(now) {
     homes.update(sleeping ? 0 : dt, pos);
     if (!manualDusk) duskWanted = homes.state.hour >= 17 || homes.state.hour < 7 ? 1 : 0;
     if (trip) updateTrip(dt);
+    else if (chauffeur) driveChauffeur(dt);
     else if (!impacts.update(dt, vehicles)) {
       updatePlayer(dt);
       if (!player.car) impacts.walkerHits(vehicles);
@@ -1038,7 +1193,7 @@ function frame(now) {
     if ((keys.KeyF || keys.Mouse) && !impacts.fallen && !trip) crime.shoot();
     crime.update(dt, pos);
     romance.update(pos);
-    $('job').textContent = [empire.update(dt, pos, now / 1000), city.update(dt, pos)].filter(Boolean).join(' | ');
+    tasks([['MISSÃO DO CAPO', empire.update(dt, pos, now / 1000), '#e26bff'], ['TRABALHO', city.update(dt, pos), '#35e0ff'], ['ENCONTRO', romance.status(), '#ff6f9c'], ['ACONTECENDO AGORA', events.update(dt), '#46ffb0']]);
     settle();
     if (openAt && !openAt.sticky && openAt.distanceTo(pos) > 3) closeMenu();
     $('life').innerHTML = crime.hud();
@@ -1047,12 +1202,16 @@ function frame(now) {
     $('stars').textContent = '★'.repeat(wanted);
     $('speed').textContent = '';
     updateGauge(dt);
+    moneyToast();
     updateStreet(pos);
     $('place').textContent = placeName(pos.x, pos.z);
     $('hint').textContent = placeMenu() ? `Aperte E · ${placeMenu()[0]}` : !player.car && nearest() ? 'Aperte E para entrar' : '';
   }
+  streets(dt);
+  for (const b of publics) { const inside = b.inside(pos.x, pos.z); b.roof.visible = b.plate.visible = !inside; b.group.visible = Math.hypot(pos.x - b.x, pos.z - b.z) < 260; }
   updateSkins(dt, pos, mobile || lowQuality ? 14 : 30);
   updateCamera(dt);
+  updateAim();
   updateWeather(dt, pos);
   updateAudio(player.car?.v || 0, !!player.car, cops.some((c) => c.pos.distanceTo(pos) < 90), pos.x, pos.z);
   drawMap(mini, pos, pos, 0.6);
@@ -1086,4 +1245,4 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

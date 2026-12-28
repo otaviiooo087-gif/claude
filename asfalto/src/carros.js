@@ -39,6 +39,14 @@ const MODELS = {
   perua: { axles: [-1.4, 1.42], floor: 0.42,
     body: [[-2.24, 0.9, 0.92], [-2.16, 1.2, 1.0], [-1, 1.22, 1.02], [1, 1.22, 1.02], [1.9, 1.2, 1.01], [2.18, 1.05, 0.95], [2.26, 0.72, 0.86]],
     cab: [[-2.18, 1.2], [-2.08, 2.1], [-1, 2.2], [1.4, 2.16], [1.85, 1.9], [2.14, 1.2]], roof: [-2.08, 1.6], pillars: [-1.0, 0.15, 1.2] },
+  // utilitário grande e quadrado (viaturas e quem gosta de carrão)
+  serrano: { axles: [-1.55, 1.55], floor: 0.5,
+    body: [[-2.5, 1.0, 0.98], [-2.4, 1.28, 1.07], [-1.3, 1.32, 1.1], [1.1, 1.3, 1.1], [1.55, 1.24, 1.09], [2.35, 1.16, 1.04], [2.46, 0.78, 0.96]],
+    cab: [[-2.44, 1.3], [-2.34, 2.08], [-0.8, 2.12], [0.55, 2.06], [1.15, 1.29]], roof: [-2.34, 0.6], pillars: [-0.25, -1.3] },
+  // sedã de luxo comprido, frente alta e reta, pintura em dois tons
+  imperial: { axles: [-1.85, 1.9], floor: 0.36,
+    body: [[-2.85, 0.86, 0.9], [-2.72, 1.1, 1.01], [-1.6, 1.16, 1.06], [0, 1.14, 1.07], [1.1, 1.16, 1.07], [2.5, 1.12, 1.03], [2.8, 1.08, 0.98], [2.86, 0.66, 0.92]],
+    cab: [[-1.95, 1.14], [-1.45, 1.68], [-0.4, 1.76], [0.45, 1.72], [1.1, 1.14]], roof: [-1.45, 0.45], pillars: [-0.2] },
   // clássico arredondado de para-lamas saltados
   besouro: { axles: [-1.2, 1.22], floor: 0.4,
     body: [[-1.92, 0.6, 0.6], [-1.72, 0.88, 0.76], [-1.2, 1.04, 0.84], [0, 1.0, 0.83], [0.85, 1.0, 0.82], [1.4, 0.93, 0.76], [1.75, 0.76, 0.66], [1.94, 0.55, 0.5]],
@@ -185,7 +193,7 @@ let made = 0;
 
 // monta um carro em g; devolve as luzes da viatura (ou undefined)
 export function buildCar(g, kind, style, color) {
-  const name = kind === 'police' ? 'suv' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name];
+  const name = kind === 'police' ? 'serrano' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name];
   const body = paint(kind === 'taxi' ? '#f2b705' : kind === 'police' ? '#101215' : color);
   const roofPaint = kind === 'police' ? paint('#eef0f2') : body;
   add(g, cached('body' + name, () => bodyGeo(m)), body);
@@ -213,6 +221,17 @@ export function buildCar(g, kind, style, color) {
       }), black(), 0, R, z);
     }
     add(g, rbox(wAt(z) * 1.55, 0.42, 0.9), black(), 0, R + 0.1, z);                    // fundo da caixa de roda
+  }
+  if (name === 'imperial') {                                                        // grade alta cromada e friso lateral
+    add(g, rbox(0.84, 0.46, 0.08, 0.03), chrome(), 0, 0.86, front + 0.01);
+    for (let k = -5; k <= 5; k++) add(g, rbox(0.02, 0.38, 0.03, 0.006), black(), k * 0.07, 0.85, front + 0.055);
+    add(g, rbox(0.05, 0.14, 0.05, 0.02), chrome(), 0, 1.16, front - 0.05);
+    for (const s of [-1, 1]) add(g, rbox(0.02, 0.035, 4.6, 0.008), chrome(), s * 1.075, 0.93, 0);
+    add(g, rbox(1.7, 0.02, 1.5, 0.008), paint('#b9bec4'), 0, 1.172, 1.95);
+  }
+  if (name === 'serrano') {                                                         // bagageiro e estribos
+    for (const s of [-1, 1]) { add(g, rbox(0.06, 0.06, 2.6, 0.02), black(), s * 0.8, 2.17, -0.9); add(g, rbox(0.24, 0.07, 1.9, 0.02), black(), s * 1.13, 0.46, 0); }
+    for (const z of [-1.9, -0.9, 0.1]) add(g, rbox(1.64, 0.04, 0.06, 0.015), black(), 0, 2.2, z);
   }
   // saias, para-choques, grade, faróis, lanternas
   for (const s of [-1, 1]) add(g, rbox(0.07, 0.13, m.axles[1] - m.axles[0] - ARCH * 2), black(), s * (wAt(0) - 0.02), m.floor + 0.05, (m.axles[0] + m.axles[1]) / 2);

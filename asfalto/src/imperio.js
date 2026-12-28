@@ -19,6 +19,8 @@ export const FLEET = [
   { name: 'Sedã de vidro escuro', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
   { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
   { name: 'Picape do Chefão', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#7a0d14' },
+  { name: 'Serrano preto blindado', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
+  { name: 'Imperial, o sedã do Capo', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
 
@@ -166,7 +168,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
   }
 
   return {
-    state: s, answer, goods, wardrobe,
+    state: s, answer, goods, wardrobe, path,
     board() {
       if (s.family !== 'sim') return invite();
       if (job) return say(`Você já está no serviço: ${job.data.title}`, 2);

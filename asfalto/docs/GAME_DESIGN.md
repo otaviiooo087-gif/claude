@@ -21,3 +21,10 @@ A organização Montenegro (fictícia) faz uma proposta que pode ser aceita, rec
 | Recrutamento e concursos | parcial (concurso policial e bicos) |
 | Simulação do mundo, eventos, herança | não implementado |
 | Salvamento | versão 2 com cópia de segurança |
+
+## Novidades: cidades, ruas, serviços e combate
+- Porto de Santos, Taubaté, Campo Grande, Santa Rosa (Bolívia) e Ciudad Guaraní (Paraguai); sete aeroportos.
+- Semáforos que o trânsito obedece, canteiros, faixas, cercas nos aeroportos.
+- Delegacias e saguões de aeroporto com interior.
+- Motorista (Chefe de Área em diante), invasão de território, ordens para capangas (proteger, vigiar, buscar carro, entrega).
+- Mira na tela, clarão, faíscas, sangue discreto, queda animada.

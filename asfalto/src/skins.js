@@ -125,9 +125,22 @@ function pose(g, s, p) {
   if (s.spine && s.neck) point(s.spine, s.neck, to(p.spine, 1));
   s.sides.forEach(([thigh, calf, foot, upper, forearm, hand], i) => {
     const side = i ? -1 : 1;                              // o lado esquerdo do boneco é +x
-    point(thigh, calf, to(p.thigh, side)); point(calf, foot, to(p.calf, side));
-    point(upper, forearm, to(p.arm, side)); point(forearm, hand, to(p.fore, side));
+    const of = (d) => (Array.isArray(d[0]) ? d[i] : d);   // um jeito para cada lado
+    point(thigh, calf, to(of(p.thigh), side)); point(calf, foot, to(of(p.calf), side));
+    point(upper, forearm, to(of(p.arm), side)); point(forearm, hand, to(of(p.fore), side));
   });
+}
+// corpo mole caindo: cada morte termina numa posição um pouco diferente
+function limp({ k, a, b }) {
+  const mix = (from, to) => from.map((v, i) => v + (to[i] - v) * k);
+  const down = [0.08, -1, 0];
+  return {
+    spine: mix([0, 1, 0], [(a - 0.5) * 0.5, 1, 0.12]),
+    thigh: [mix(down, [0.12 + a * 0.3, -0.8, 0.55]), mix(down, [0.2 + b * 0.3, -1, 0.06])],
+    calf: [mix(down, [0.1, -0.8, -0.45]), mix(down, [0.15 * b, -1, -0.05])],
+    arm: [mix([0.2, -1, 0], [0.9, 0.1 + a * 0.8, 0]), mix([0.2, -1, 0], [0.75, -0.65 + b * 0.5, 0.05])],
+    fore: [mix([0.1, -1, 0], [0.4, 0.85, 0.05]), mix([0.1, -1, 0], [0.55, -0.6 - b * 0.3, 0.1])],
+  };
 }
 function helmet() {
   const h = new THREE.Group(), mat = (color, roughness, metalness = 0.2) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -177,7 +190,9 @@ export function updateSkins(dt, center, limit) {
     if (next === 'walk') s.actions.walk.timeScale = THREE.MathUtils.clamp(s.speed / 1.5, 0.6, 1.8);
     if (next === 'run') s.actions.run.timeScale = THREE.MathUtils.clamp(s.speed / 4.5, 0.8, 1.5);
     s.mixer.update(lying ? 0 : dt);
-    if (posed && !lying) pose(g, s, posed);
+    const dying = g.userData.dying;
+    if (dying) pose(g, s, limp(dying));
+    else if (posed && !lying) pose(g, s, posed);
     if (g.userData.ride && !s.helmet) s.holder.add((s.helmet = helmet()));
     if (s.helmet) {
       s.helmet.visible = !!g.userData.ride && !g.userData.fp;
@@ -204,7 +219,7 @@ export function updateSkins(dt, center, limit) {
       s.gun.position.copy(s.holder.worldToLocal(s.hand.getWorldPosition(v)));
       s.gun.position.y -= 0.035; s.gun.position.z += 0.04;
       s.gun.rotation.x = g.userData.aiming > 0 ? 0 : s.weapon ? 0.75 : 1.35;   // abaixada quando não atira
-      s.gun.visible = !g.userData.ride && !g.userData.sit && !g.userData.fp;
+      s.gun.visible = !g.userData.ride && !g.userData.sit && !g.userData.fp && !dying;
     }
   }
 }

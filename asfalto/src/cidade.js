@@ -122,6 +122,7 @@ export function createCity({ scene, player, say, beep, closeMenu, api, parked })
   return {
     state: s, places,
     get job() { return job; },
+    police: () => MENUS.policia(),
     menu() {
       const p = !player.car && places.find((q) => MENUS[q.id] && near(q));
       if (!p) { quiz = null; return null; }

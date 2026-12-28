@@ -26,6 +26,24 @@
   #new{display:none;background:#fff9;font-size:16px;padding:8px 24px}
   #life{font-size:15px;margin-top:4px}
   #menu{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column;gap:6px;background:#10161df2;padding:14px;border-radius:14px;z-index:4;width:min(420px,88vw);max-height:90vh;overflow:auto}
+  #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(ellipse at center,#0000 45%,#7a0008cc 100%)}
+  #aim{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2;display:none;color:#fff}
+  #aim.locked{color:#ff3b30}
+  #aim i,#aim b{position:absolute;background:currentColor;box-shadow:0 0 3px #000}
+  #aim i{width:2px;height:9px;left:-1px;top:-15px;transform-origin:1px 15px}
+  #aim i:nth-child(2){transform:rotate(90deg)}#aim i:nth-child(3){transform:rotate(180deg)}#aim i:nth-child(4){transform:rotate(270deg)}
+  #aim b{width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:2px}
+  #msg.long{font-size:clamp(16px,2.2vw,24px);top:24%;text-shadow:0 2px 6px #000}
+  #menu em{font:700 15px system-ui;font-style:normal;color:#ffd23f;background:#0006;border-radius:8px;padding:8px 10px}
+  .menuopen #msg{display:none}
+  #toasts{position:fixed;right:10px;top:150px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;z-index:5;max-width:min(300px,60vw)}
+  #toasts div{font:700 14px system-ui;color:#fff;background:#0d3b1fe6;border-left:5px solid #2ecc71;border-radius:8px;padding:8px 12px;text-align:right}
+  #toasts div.out{background:#3b0d0de6;border-left-color:#e74c3c}
+  #toasts small{display:block;font-weight:500;opacity:.8}
+  #mission::before,#job b{font:800 10px system-ui;letter-spacing:1px}
+  #mission::before{content:'OBJETIVO';display:block;color:#ffd23f}
+  #job span{display:block;background:#0009;border-radius:8px;padding:6px 10px;margin-bottom:4px}
+  #job b{display:block}
   #menu button{font:600 14px system-ui;padding:9px;border:0;border-radius:8px;background:#fff;cursor:pointer;text-align:left}
   #veil{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:0;pointer-events:none;transition:opacity .8s;z-index:6}
   #veil.on{opacity:1}
@@ -40,7 +58,7 @@
   #ko{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(#4a0000aa,#000f);opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:6}
   #ko b{font-size:clamp(34px,8vw,76px);color:#e5383b;letter-spacing:4px}
   #ko.on{opacity:1}
-  #msg{top:36%;width:100%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800}
+  #msg{top:36%;z-index:5;pointer-events:none;width:100%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800}
   #hint{bottom:14px;width:100%;text-align:center;font-size:15px}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#10243fee,#f2753bdd);text-align:center;padding:20px;z-index:5}
   #start h1{margin:0;font-size:clamp(34px,8vw,72px);letter-spacing:2px}
@@ -59,6 +77,9 @@
 <div id="menu"></div>
 <div id="veil"></div>
 <div id="ko"></div>
+<div id="toasts"></div>
+<div id="hurt"></div>
+<div id="aim"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="street"><b></b><span></span></div>
 <canvas id="gauge" width="360" height="360"></canvas>
 <div id="grau"></div>

@@ -12,6 +12,8 @@ export const AIRPORTS = [
   { id: 'sjc', name: 'São José dos Campos', x0: 2080, x1: 2300, z: 150, board: [2130, 126] },
   { id: 'santos', name: 'Santos', x0: 2900, x1: 3060, z: 300, board: [2960, 274] },
   { id: 'bolivia', name: 'Bolívia', x0: 4520, x1: 4800, z: 160, board: [4620, 134] },
+  { id: 'cgr', name: 'Campo Grande', x0: 3560, x1: 3790, z: 190, board: [3640, 166] },
+  { id: 'paraguai', name: 'Paraguai', x0: 4050, x1: 4290, z: 196, board: [4180, 172] },
 ];
 
 // chão com grão, manchas e pedrinhas, para não ficar uma cor chapada
@@ -27,6 +29,36 @@ function soil(scene, color, x, y, z, w, d, stones) {
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(w / 16, d / 16); map.anisotropy = 8;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
   mesh.position.set(x, y, z); mesh.receiveShadow = true; scene.add(mesh);
+}
+
+// fachada com janelas desenhadas; repete por andar
+const facades = new Map();
+function facade(color) {
+  if (facades.has(color)) return facades.get(color);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#00000018'; g.fillRect(0, 0, 256, 14);
+  for (const x of [22, 150]) {
+    g.fillStyle = '#e9e6de'; g.fillRect(x, 70, 86, 118);
+    const sky = g.createLinearGradient(x, 76, x + 74, 182); sky.addColorStop(0, '#8fb6cf'); sky.addColorStop(1, '#23384a');
+    g.fillStyle = sky; g.fillRect(x + 6, 76, 74, 106);
+    g.fillStyle = '#e9e6de'; g.fillRect(x + 41, 76, 4, 106);
+    g.fillStyle = '#00000035'; g.fillRect(x - 6, 190, 98, 8);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.75 });
+  facades.set(color, m);
+  return m;
+}
+function tower(scene, x, z, w, h, d, color) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  for (let face = 0; face < 6; face++) {
+    const width = face < 2 ? d : w, ru = Math.max(1, Math.round(width / 5)), rv = face === 2 || face === 3 ? 0 : Math.max(1, Math.round(h / 3.2));
+    for (let i = face * 4; i < face * 4 + 4; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);
+  }
+  const mesh = new THREE.Mesh(g, facade(color)); mesh.position.set(x, h / 2, z); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  block(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
 }
 
 export function buildBeyond(scene) {
@@ -56,6 +88,33 @@ export function buildBeyond(scene) {
   };
   for (const a of AIRPORTS.slice(2)) strip(a);
 
+  // ---------- cidades: ruas em grade, quarteirões com prédios de janelas, praça e placa ----------
+  const city = (name, sub, x0, x1, z0, z1, colors, tall, from) => {
+    const zm = (z0 + z1) / 2;
+    soil(scene, '#9b968c', (x0 + x1) / 2, 0.058, zm, x1 - x0 + 30, z1 - z0 + 30, 0);
+    const xs = [], zs = [z0, zm, z1];
+    for (let x = x0; x <= x1 + 1; x += (x1 - x0) / 4) xs.push(x);
+    for (const z of zs) lay(x0 - 4, z, x1 + 4, z, 10);
+    for (const x of xs) lay(x, z0 - 4, x, z1 + 4, 10);
+    link([from, [xs[2], zm]]);
+    let k = 0;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+      const bx = (xs[i] + xs[i + 1]) / 2, bz = (zs[j] + zs[j + 1]) / 2, w = xs[i + 1] - xs[i] - 16, d = zs[j + 1] - zs[j] - 16;
+      if (i === 1 && j === 0) {                                    // praça
+        b.box(bx, 0.13, bz, w, 0.12, d, '#5f8f45');
+        for (let t = 0; t < 8; t++) { const tx = bx + ((t % 4) - 1.5) * w / 4.5, tz = bz + (t > 3 ? d / 4 : -d / 4); b.box(tx, 1.6, tz, 0.35, 3.2, 0.35, '#6b5236'); b.box(tx, 3.9, tz, 3, 2.6, 3, '#3f6b2a', null, 1.2); }
+        b.box(bx, 0.5, bz, 4, 0.8, 4, '#c9c4ba', null, 0.3); b.box(bx, 1.8, bz, 0.7, 2.4, 0.7, '#8a8a86');
+        continue;
+      }
+      for (const s of [-1, 1]) { k++; tower(scene, bx + s * w / 4, bz, w / 2 - 2, 3.2 * (1 + ((k * 5) % tall)), d - 2, colors[k % colors.length]); }
+    }
+    const s = sign(name, sub); s.scale.set(9, 2.5, 1); s.position.set(xs[2], 8, zm); scene.add(s);
+    for (let i = 0; i < 3; i++) { b.box(xs[i] + 6, 3.4, zm - 6, 0.2, 6.8, 0.2, '#6a6f76'); b.box(xs[i] + 6, 6.8, zm - 5.2, 0.2, 0.2, 1.8, '#6a6f76'); b.box(xs[i] + 6, 6.65, zm - 4.4, 0.5, 0.18, 0.5, '#fff3d6', { emissive: '#ffd9a0', emissiveIntensity: 0.8 }); }
+  };
+  city('TAUBATÉ', 'Vale do Paraíba', 1040, 1280, 20, 150, ['#d9c8a4', '#b98a6a', '#a9bfc9', '#e4ded0'], 4, [1160, -40]);
+  city('CAMPO GRANDE', 'Mato Grosso do Sul', 3580, 3860, 60, 150, ['#c9a27a', '#d8d2c4', '#8fa3b0', '#c47a5a'], 6, [3720, 40]);
+  city('CIUDAD GUARANÍ', 'Paraguai', 4080, 4320, 65, 160, ['#e0b25c', '#cf6f5a', '#7fa9a0', '#e8dcc0', '#8a9ad0'], 5, [4200, 40]);
+
   // ---------- Santos ----------
   b.box(3150, -0.5, 370, 640, 1, 130, '#8c8d8f');                                  // cais de concreto
   lay(3175, 200, 3175, 380, 14); lay(2900, 360, 3440, 360, 14); lay(2960, 274, 2960, 360, 10);
@@ -72,7 +131,7 @@ export function buildBeyond(scene) {
     b.box(x, 22.6, 416, 16, 1.4, 26, '#e8b21a'); b.box(x, 24, 436, 2, 1.6, 44, '#e8b21a'); b.box(x, 14, 444, 0.15, 19, 0.15, '#222222'); b.box(x, 5, 444, 6, 2.4, 3, boxes[x % 5]);
   }
   for (let i = 0; i < 4; i++) { solidBox(3240 + i * 48, 335, 36, 8, 22, ['#b8b2a5', '#a9b4bd', '#c4a884', '#b8b2a5'][i]); b.box(3240 + i * 48, 8.3, 335, 37, 0.6, 23, '#5a6068'); b.box(3240 + i * 48, 2.6, 346.1, 8, 5, 0.2, '#3d4248'); for (let j = -16; j <= 16; j += 2) b.box(3240 + i * 48 + j, 4, 346.05, 0.3, 8, 0.12, '#7d858d'); for (const s of [-13, -8, 8, 13]) b.box(3240 + i * 48 + s, 5.6, 346.15, 3, 1.4, 0.1, '#253544', { roughness: 0.15, metalness: 0.5 }); b.box(3240 + i * 48, 1.3, 346.2, 7.4, 0.25, 0.12, '#e8b21a'); }
-  for (let i = 0; i < 8; i++) house(2990 + i * 22 + (i > 2 ? 30 : 0), 335, 13, 5 + (i % 3) * 2, 12, ['#d9c27a', '#7fa39a', '#c9764f', '#cfc6b4'][i % 4], i, 1);
+  for (let i = 0; i < 8; i++) house(2990 + i * 22 + (i > 6 ? 50 : i > 2 ? 30 : 0), 335, 13, 5 + (i % 3) * 2, 12, ['#d9c27a', '#7fa39a', '#c9764f', '#cfc6b4'][i % 4], i, 1);
   // navio cargueiro atracado
   b.box(3300, 3, 462, 150, 9, 30, '#27303a'); b.box(3300, 8.2, 462, 152, 1.4, 31, '#8f2a22'); b.box(3240, 16, 462, 16, 15, 22, '#eceff2'); b.box(3240, 24.6, 462, 4, 3, 4, '#b3402f');
   for (let x = 3265; x < 3370; x += 13) for (const z of [453, 462, 471]) b.box(x, 11, z, 12, 4, 7.5, boxes[(x + z) % 6]);

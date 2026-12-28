@@ -73,6 +73,13 @@ export function createRomance({ scene, player, api, say, beep, showMenu, closeMe
   }
 
   // celular: lista de contatos
+  const hearts = (i) => '♥'.repeat(Math.min(5, Math.ceil(book[i].liking / 2))) || '·';
+  function people() {
+    const met = GIRLS.map((g, i) => i).filter((i) => book[i].liking > 0 || book[i].number);
+    showMenu([met.length ? 'Relacionamentos' : 'Você ainda não conheceu ninguém (procure na orla e nos bairros)',
+      met.map((i) => [`${status(i) === 'namorada' ? '❤ NAMORADA · ' : ''}${GIRLS[i].name}, ${GIRLS[i].age} · ${status(i)} ${hearts(i)} · ${book[i].dates} encontro(s)`, () => say(`${GIRLS[i].name}: ${GIRLS[i].job}${book[i].number ? ' · tem seu número' : ''}`, 3)])]);
+  }
+  const tracking = () => (date ? `Encontrar ${GIRLS[date.girl].name} ${date.place}` : '');
   function phone(extra = []) {
     const list = GIRLS.map((g, i) => i).filter((i) => book[i].number);
     showMenu([list.length ? 'Celular · contatos' : 'Celular · nenhum contato ainda', [...list.map((i) => [`Chamar ${GIRLS[i].name} para sair (${status(i)})`, () => {
@@ -95,6 +102,7 @@ export function createRomance({ scene, player, api, say, beep, showMenu, closeMe
   return {
     menu, phone, update, girls,
     date: () => date,
+    people, status: tracking,
     data: () => book,
     restore(d) { endDate(); book = GIRLS.map((_, i) => ({ liking: 0, number: false, dates: 0, ...d?.[i] })); },
   };

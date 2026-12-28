@@ -5,7 +5,8 @@ const ICONS = {
   aero: ['#5d6d7e', '✈', 'Aeroportos'], cartao: ['#f1c40f', '✉', 'Cartões'], missao: ['#ffd23f', '!', 'Objetivo'],
 };
 const AREAS = [['RIO DE JANEIRO', -75, -5, 30], ['Vila Aurora', 38, -180, 17], ['Morro da Esperança', 290, -120, 17], ['Orla', -80, 152, 17], ['Porto', -262, 92, 17], ['Favela do Morro', -250, -118, 15],
-  ['Jardim Montenegro', 575, 48, 17], ['Resende', 820, -95, 22], ['Aparecida', 1500, -125, 22], ['São José dos Campos', 2190, -95, 22], ['VIA DUTRA', 1150, -58, 18], ['SÃO PAULO', 3175, 40, 30], ['Porto de Santos', 3200, 420, 22], ['FRONTEIRA', 3950, -10, 16], ['BOLÍVIA', 4620, -90, 30], ['Santa Rosa', 4620, 120, 17]];
+  ['Jardim Montenegro', 575, 48, 17], ['Resende', 820, -95, 22], ['Aparecida', 1500, -125, 22], ['São José dos Campos', 2190, -95, 22], ['VIA DUTRA', 1150, -58, 18], ['SÃO PAULO', 3175, 40, 30], ['Porto de Santos', 3200, 420, 22], ['FRONTEIRA', 3950, -10, 16], ['BOLÍVIA', 4620, -90, 30], ['Santa Rosa', 4620, 120, 17],
+  ['Taubaté', 1160, -10, 20], ['Campo Grande', 3720, 110, 18], ['PARAGUAI', 4200, 130, 20]];
 
 export function createMap({ canvas, roads, points, player, route, onPick }) {
   const g = canvas.getContext('2d'), view = { x: -40, z: 0, s: 1.3 };
@@ -45,7 +46,7 @@ export function createMap({ canvas, roads, points, player, route, onPick }) {
       area(2830, 305, 3470, 435, '#46525c'); area(2500, 437, 3900, 680, '#1b4f72'); area(3950, -250, 4900, 300, '#3d3a2c'); area(4450, -100, 4800, 130, '#5a4c36');
       area(2080, 139, 2300, 161, '#8d969e'); area(2900, 289, 3060, 311, '#8d969e'); area(4520, 149, 4800, 171, '#8d969e');
       for (const r of roads) area(r.x, r.z, r.x + r.w, r.z + r.d, '#c9ced4');
-      area(180, 92, 430, 118, '#8d969e'); area(2650, 92, 2900, 118, '#8d969e');
+      area(180, 92, 430, 118, '#8d969e'); area(3560, 179, 3790, 201, '#8d969e'); area(4050, 185, 4290, 207, '#8d969e'); area(2650, 92, 2900, 118, '#8d969e');
       g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const [name, x, z, size] of AREAS) {
         g.font = `800 ${size}px system-ui`; g.lineWidth = 4; g.strokeStyle = '#0d1217cc'; g.strokeText(name, px(x), pz(z)); g.fillStyle = '#e8ecef'; g.fillText(name, px(x), pz(z));
@@ -56,13 +57,26 @@ export function createMap({ canvas, roads, points, player, route, onPick }) {
         path.forEach((p, i) => (i ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z))));
         g.stroke();
       }
-      const all = points();
+      const all = points().filter((p) => { const x = px(p.x), y = pz(p.z); return x > -20 && x < W() + 20 && y > -20 && y < H() + 20; });
       for (const p of all) {
         const [color, glyph] = ICONS[p.type], x = px(p.x), y = pz(p.z);
-        if (x < -20 || x > W() + 20 || y < -20 || y > H() + 20) continue;
-        g.fillStyle = color; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
-        g.font = '600 13px system-ui'; g.fillStyle = '#fff'; g.fillText(glyph, x, y + 1);
-        if (s > 1.6 && p.label) { g.font = '600 12px system-ui'; g.lineWidth = 3; g.strokeStyle = '#000c'; g.strokeText(p.label, x, y + 22); g.fillText(p.label, x, y + 22); }
+        g.fillStyle = color; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+        g.font = '600 12px system-ui'; g.fillStyle = '#fff'; g.fillText(glyph, x, y + 1);
+      }
+      // nomes: procura um lugar livre em volta do ícone
+      const taken = all.map((p) => [px(p.x) - 11, pz(p.z) - 11, 22, 22]);
+      const clash = (r) => taken.some((t) => r[0] < t[0] + t[2] && r[0] + r[2] > t[0] && r[1] < t[1] + t[3] && r[1] + r[3] > t[1]);
+      g.font = '600 12px system-ui';
+      for (const p of [...all].sort((a, b) => (a.type === 'cartao') - (b.type === 'cartao'))) {
+        const x = px(p.x), y = pz(p.z), w = g.measureText(p.label).width + 6;
+        for (const [dx, dy] of [[14, -8], [-w - 14, -8], [-w / 2, 13], [-w / 2, -29], [14, 9], [14, -25], [-w - 14, 9], [-w - 14, -25], [-w / 2, 29], [-w / 2, -45]]) {
+          const r = [x + dx, y + dy, w, 16];
+          if (clash(r)) continue;
+          taken.push(r);
+          g.fillStyle = '#0d1217d9'; g.fillRect(...r); g.fillStyle = ICONS[p.type][0]; g.fillRect(r[0], r[1], 2, 16);
+          g.fillStyle = '#fff'; g.fillText(p.label, r[0] + w / 2 + 1, r[1] + 9);
+          break;
+        }
       }
       const at = player.mesh.position, h = player.car ? player.car.h : player.h;
       g.save(); g.translate(px(at.x), pz(at.z)); g.rotate(Math.PI - h); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2;
