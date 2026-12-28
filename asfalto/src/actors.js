@@ -127,7 +127,7 @@ export class Vehicle {
         part(r, capsule(0.11, 0.45), std('#2b2d42'), x2, 1.02, 0).rotation.x = -1.1;
         part(r, capsule(0.08, 0.55), std('#23262b'), x2 * 1.4, 1.48, 0.22).rotation.x = -1.15;
       }
-      part(r, rbox(0.72, 0.62, 0.6, 0.06), std('#e85d04', 0.6), 0, 1.45, -0.75);  // baú de entrega
+      if (color !== '#0b0c0e') part(r, rbox(0.72, 0.62, 0.6, 0.06), std('#e85d04', 0.6), 0, 1.45, -0.75);  // baú de entrega
       bake(r);
       r.visible = false; g.add(r);
     } else if (kind === 'boat') {

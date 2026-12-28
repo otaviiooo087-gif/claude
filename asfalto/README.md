@@ -69,3 +69,8 @@ Acima de Chefão: Conselheiro, Capo Regional, Capo Nacional, Embaixador, Don e D
 Cada nível aumenta a renda e o pagamento dos serviços e barateia o suborno. Dominar todas as áreas de uma região dobra a renda dela.
 Celular da Família → "Poder e territórios". Procurado? Botão "Subornar a polícia" (ou B).
 Ilhas Cayman: fortaleza com pista própria, só de jatinho; a polícia não entra.
+
+## Casa da Família, escolta em formação e rivais
+Casa da Família ao lado da Dutra, entre o Rio e o condomínio: sente à mesa para decidir a cidade, fazer trégua ou jantar.
+Escolta: carro do chefe no meio, batedor na frente, motos dos lados e carros atrás, crescendo com a patente.
+"Comandar capangas" melhora as armas deles. Famílias rivais atacam suas áreas: defenda em 4 minutos ou perde.

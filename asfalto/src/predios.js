@@ -31,6 +31,14 @@ export function buildPublic(scene) {
       block(x0, Math.min(back(2.9), back(3.1)), x0 + w * 0.42, Math.max(back(2.9), back(3.1)));
       bench(x - w * 0.25, back(d - 2)); bench(x + w * 0.3, back(d - 2));
       for (const s of [0, 1, 2]) b.box(x1 - 0.35, 1.2, back(1.2 + s * 0.9), 0.5, 2, 0.8, '#8e949c');
+    } else if (kind === 'familia') {
+      b.box(x, 0.215, z - 1, 16, 0.01, 8, '#6e1f24');                                              // tapete
+      b.box(x, 0.95, z - 1, 11, 0.14, 2.6, '#4a2a16', { roughness: 0.3 }); for (const s of [-5, 5]) b.box(x + s, 0.5, z - 1, 0.3, 0.85, 1.8, '#33190c');
+      block(x - 5.5, z - 2.3, x + 5.5, z + 0.3);
+      b.box(x, 0.06, zf + 13, 46, 0.1, 25, '#a8a29a');                                            // pátio de entrada
+      for (let k = -4; k <= 4; k += 2) { b.box(x + k, 1.08, z - 1, 0.45, 0.04, 0.45, '#e9e5da'); b.box(x + k + 0.45, 1.2, z - 1.3, 0.1, 0.3, 0.1, '#7a0f1c'); }
+      for (const k of [-4, 0, 4]) { b.box(x + k, 2.5, back(0.2), 1.6, 2, 0.08, '#c9a227'); b.box(x + k, 2.5, back(0.26), 1.3, 1.7, 0.04, '#2a2018'); }
+      for (const s of [-1, 1]) { b.box(x + s * (w / 2 - 1.2), 0.7, back(1.4), 1.4, 1, 1.4, '#4a2a16'); b.box(x + s * (w / 2 - 1.2), 1.7, back(1.4), 1.1, 1.1, 1.1, '#2f6b35'); }
     } else {
       for (const s of [-1, 0, 1]) { counter(x + s * w * 0.27, back(2), w * 0.18); b.box(x + s * w * 0.27, 1.65, back(2), 0.6, 0.45, 0.06, '#0b2a3c', { emissive: '#1f7fae', emissiveIntensity: 0.8 }); b.box(x + s * w * 0.27 + 1.6, 0.6, back(2.9), 0.5, 0.9, 0.35, ['#c8102e', '#1f4e79', '#2b2b2b'][s + 1], null, 0.08); }
       for (const s of [-1, 1]) for (let k = 0; k < 2; k++) bench(x + s * w * 0.28, back(d * 0.55 + k * 2.4));
@@ -38,7 +46,7 @@ export function buildPublic(scene) {
       for (let k = 0; k < 5; k++) b.box(x, 3.4 - k * 0.2, back(0.25), w * 0.42, 0.06, 0.02, '#ffd23f', { emissive: '#ffd23f', emissiveIntensity: 0.6 });
     }
     b.into(group); roof.into(top); scene.add(group, top);
-    const plate = sign(name, kind === 'policia' ? '24 horas' : 'check-in e embarque'); plate.scale.set(6, 1.7, 1); plate.position.set(x, H + 1.9, zf + face * 0.5); scene.add(plate);
+    const plate = sign(name, kind === 'policia' ? '24 horas' : kind === 'familia' ? 'entrada só para a Família' : 'check-in e embarque'); plate.scale.set(6, 1.7, 1); plate.position.set(x, H + 1.9, zf + face * 0.5); scene.add(plate);
     list.push({ kind, name, x, z, H, group, roof: top, plate, door: { x, z: zf + face * 1.5 }, inside: (px, pz) => px > x0 && px < x1 && pz > z - d / 2 && pz < z + d / 2 });
   };
   shell('policia', '1ª DELEGACIA · RIO', 190, -124, 16, 11, 1, '#dfe4ea', '#1f3a5f');
@@ -47,6 +55,7 @@ export function buildPublic(scene) {
   list.at(-1).airport = 0;
   shell('aero', 'SAGUÃO · AEROPORTO DE SP', 2826, 34, 24, 13, -1, '#eceff2', '#8f2a3a');
   list.at(-1).airport = 1;
+  shell('familia', 'CASA DA FAMÍLIA MONTENEGRO', 560, -80, 30, 18, 1, '#efe3c8', '#5b1a1a');
   const trims = ['#2f7d4f', '#1f4e79', '#b3542f', '#7a3f7a', '#8a6d1f'];
   AIRPORTS.forEach((a, i) => {
     if (i < 2) return;

@@ -21,6 +21,7 @@ import { STYLE_NAMES } from './carros.js';
 import { createCockpit } from './painel.js';
 import { createConvoy } from './comboio.js';
 import { buildCayman } from './cayman.js';
+import { createFamily, HOUSE } from './familia.js';
 import { environment, pipeline } from './render.js';
 import { PIER } from './beach.js';
 import { createRomance } from './romance.js';
@@ -28,7 +29,7 @@ import { createImpacts } from './impacto.js';
 import { sitters, VILA } from './vila.js';
 import { TOWNS } from './cidades.js';
 import { createCity } from './cidade.js';
-import { createCrime, TURFS, RANKS, BUSINESSES, ARMORIES, HQS, REGIONS, perks } from './crime.js';
+import { createCrime, TURFS, RANKS, BUSINESSES, ARMORIES, HQS, REGIONS, perks, GEAR } from './crime.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -392,7 +393,8 @@ function press(code) {
     else {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
-        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)],
+        [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)], ...(crime.raid ? [[`Traçar rota para defender ${crime.raid.name}`, () => { closeMenu(); empire.setWaypoint({ x: crime.raid.x, z: crime.raid.z, label: crime.raid.name }); }]] : []),
+
         ...(empire.job ? [['Desistir do serviço da Família', () => { closeMenu(); empire.cancel(); }]] : [])]);
       openAt.sticky = true;
     }
@@ -512,7 +514,14 @@ function driveChauffeur(dt) {
  [4642, 140], [4560, 44], [4600, -16], [4160, 116], [4260, 116], [4195, 180], [3650, 172]].forEach(([x, z], i) => {
   parked.push(new Vehicle(scene, 'car', x, z, Math.PI / 2, paints[i % paints.length], STYLE_NAMES[(i * 3) % STYLE_NAMES.length]));
 });
-const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), style: () => rankCar(crime.rank())?.style || 'sedan' } });
+const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), style: () => rankCar(crime.rank())?.style || 'sedan', route: () => chauffeur ? chauffeur.route.slice(chauffeur.i) : empire.route } });
+const family = createFamily({ scene, player, crime, say, save: () => save(), showMenu: (m) => { showMenu(m); openAt.sticky = true; }, closeMenu, money: () => money, pay: (n) => (money += n) });
+let atHouse = false;
+function updateHouse(pos) {                                     // chegando em casa, a escolta já está no pátio
+  const d = Math.hypot(pos.x - HOUSE[0], pos.z - HOUSE[1]);
+  if (!atHouse && d < 45 && !player.car && !trip && empire.state.family === 'sim') { atHouse = true; convoy.welcome(HOUSE[0], HOUSE[1] + 19, Math.PI / 2); }
+  else if (d > 80) atHouse = false;
+}
 const cayman = buildCayman(scene);
 function caymanMenu() {
   const p = player.mesh.position;
@@ -567,6 +576,11 @@ function crewMenu() {
   const spot = () => { const p = player.mesh.position; return [p.x + Math.cos(player.h) * 4, p.z - Math.sin(player.h) * 4]; };
   showMenu([`Capangas · ${n} livre(s) de ${crime.state.crew} · ordem: ${crime.orderName === 'esperar' ? 'vigiar o local' : 'me proteger'}`, [
     ['Me proteger (atiram em rivais e na polícia)', () => { closeMenu(); crime.order('proteger'); say('Capanga: "Tô contigo, chefe."', 2.5); }],
+    ...(GEAR[crime.state.gear + 1] ? [[`Melhorar as armas: ${GEAR[crime.state.gear + 1].name} — R$ ${GEAR[crime.state.gear + 1].price}`, () => {
+      const g = GEAR[crime.state.gear + 1];
+      if (money < g.price) return say('Dinheiro insuficiente', 1.5);
+      money -= g.price; crime.upgrade(); closeMenu(); say(`Capangas armados com ${g.name.toLowerCase()}`, 2.5); save();
+    }]] : []),
     ['Ficar aqui vigiando', () => { closeMenu(); crime.order('esperar'); say('Capanga: "Deixa que eu seguro aqui."', 2.5); }],
     ['Arrumar um carro para mim', () => {
       closeMenu();
@@ -652,7 +666,7 @@ function stationMenu() {
       money -= wanted * 800; wanted = 0; closeMenu(); say('Ficha limpa', 2); save();
     }]] : [])]];
 }
-const placeMenu = () => (player.car ? null : stationMenu() || caymanMenu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
+const placeMenu = () => (player.car ? null : stationMenu() || caymanMenu() || family.menu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
@@ -1339,6 +1353,7 @@ function frame(now) {
     moneyToast();
     updateStreet(pos);
     convoy.update(dt, pos);
+    family.update(dt); updateHouse(pos);
     if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
       const got = empire.promote(crime.rank());
       if (got) { const n = crime.reinforce(); say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
@@ -1385,5 +1400,5 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
 $('start').classList.add('ready');   // tudo montado: libera os botões

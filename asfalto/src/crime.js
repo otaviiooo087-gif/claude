@@ -52,9 +52,15 @@ export const TURFS = [
 ];
 export const ARMORIES = [[-112, 32], [2987, 32]], HQS = [[-37, 48], [3062, -48]];
 const INCOME_EVERY = 30;
+export const GEAR = [                                  // armas dos capangas
+  { name: 'Pistolas', gun: 0, dmg: 22, cd: 0.9 }, { name: 'Submetralhadoras', gun: 1, dmg: 16, cd: 0.3, price: 5000 },
+  { name: 'Escopetas', gun: 2, dmg: 48, cd: 0.9, price: 12000 }, { name: 'Fuzis', gun: 3, dmg: 40, cd: 0.4, price: 30000 },
+];
+const RIVAL_NAMES = ['Os Corvos', 'O Sindicato', 'Os Ferraz', 'Os Vidal'];
 
 export function createCrime({ scene, player, people, camera, api, say, beep, shotSound, closeMenu }) {
-  const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0 };
+  const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0, gear: 0, focus: -1, truce: -1 };
+  let raid = null, raidTimer = 150;
   const foes = [], crew = [];
   let order = 'proteger', post = null;
   let cooldown = 0, hurtAgo = 99, income = 0, activeTurf = -1, boss = null, bossDown = false;
@@ -144,7 +150,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   const level = () => rank() + (rank() === top ? Math.floor((s.respect - RANKS[top].at) / ENDLESS) : 0);
   const rankName = () => (level() > top ? `Don Mundial · nível ${level() - top + 1}` : RANKS[rank()].name);
   const holds = (region) => region.turfs.every((i) => s.turf.has(i));
-  const turfIncome = (i) => (TURFS[i].income || 200) * (REGIONS.some((r) => r.turfs.includes(i) && holds(r)) ? 2 : 1);
+  const turfIncome = (i) => (TURFS[i].income || 200) * (REGIONS.some((r) => r.turfs.includes(i) && holds(r)) ? 2 : 1) * (REGIONS[s.focus]?.turfs.includes(i) ? 1.5 : 1);
   const earnings = () => Math.round(([...s.owned].reduce((a, i) => a + BUSINESSES[i].price * 0.05, 0) + [...s.turf].reduce((a, i) => a + turfIncome(i), 0)) * perks(level()).income + perks(level()).stipend);
   // painel de poder: tudo que o nível e os territórios somam
   const power = () => ({
@@ -298,8 +304,9 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     m.rotation.y = Math.atan2(enemy.mesh.position.x - m.position.x, enemy.mesh.position.z - m.position.z);
     aimPose(m);
     if (c.cd > 0) return;
-    c.cd = 0.9; shotSound(0, 0.3); tracer(m.position, enemy.mesh.position.x, enemy.mesh.position.z);
-    if (Math.random() < 0.6) hurt(enemy, 22, true, m.position);
+    const g = GEAR[s.gear];
+    c.cd = g.cd; shotSound(g.gun, 0.3); tracer(m.position, enemy.mesh.position.x, enemy.mesh.position.z);
+    if (Math.random() < 0.6) hurt(enemy, g.dmg, true, m.position);
     else fx.miss(enemy.mesh.position.x + (Math.random() - 0.5) * 2, enemy.mesh.position.z + (Math.random() - 0.5) * 2);
   }
 
@@ -311,6 +318,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
 
   function hire() {
     const c = actor(player.mesh.position.x + 2, player.mesh.position.z + 2, '#c77dff', 'crew', 120);
+    giveGun(c.mesh, GEAR[s.gear].gun);
     crew.push(c);
   }
 
@@ -364,11 +372,40 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       if (p.dead && (p.dead -= dt) <= 0) { p.dead = 0; p.hp = 60; p.mesh.rotation.x = p.mesh.rotation.z = 0; p.mesh.position.y = 0; p.t = Math.random(); }
     }
 
+    updateRaid(dt, pos);
     income += dt;
     if (income >= INCOME_EVERY) {
       income = 0;
       const total = earnings();
       if (total) { api.pay(total); say(`Faturamento: +R$ ${total}`, 2); }
+    }
+  }
+
+  // ---------- famílias rivais atacam as suas áreas ----------
+  function updateRaid(dt, pos) {
+    if (!raid) {
+      if (!s.turf.size || (raidTimer -= dt) > 0 || activeTurf >= 0) return;
+      const rivals = [0, 1, 2, 3].filter((i) => i !== s.truce), owned = [...s.turf];
+      raid = { turf: owned[Math.floor(Math.random() * owned.length)], by: rivals[Math.floor(Math.random() * rivals.length)], left: 240, fighting: false };
+      say(`${RIVAL_NAMES[raid.by]} estão atacando ${TURFS[raid.turf].name}! Defenda em 4 minutos`, 5); beep(500);
+      return;
+    }
+    const t = TURFS[raid.turf], d = Math.hypot(pos.x - t.x, pos.z - t.z);
+    if (!raid.fighting) {
+      if (d < t.r) {
+        raid.fighting = true; say(`${RIVAL_NAMES[raid.by]} chegaram. Segure a área!`, 2.5);
+        raid.men = Array.from({ length: t.men + 1 }, (_, k) => {
+          const a = (k / (t.men + 1)) * Math.PI * 2;
+          const f = actor(t.x + Math.cos(a) * t.r * 0.5, t.z + Math.sin(a) * 9, '#7a1f1f', 'foe', 80); foes.push(f); return f;
+        });
+      } else if ((raid.left -= dt) <= 0) {
+        s.turf.delete(raid.turf); say(`Você perdeu ${t.name} para ${RIVAL_NAMES[raid.by]}`, 4); raid = null; raidTimer = 240; api.save();
+      }
+    } else if (raid.men.every((f) => f.dead || !foes.includes(f))) {
+      const prize = 2000 + t.men * 500;
+      if (raid.men.every((f) => f.hp <= 0)) { gain(250); api.pay(prize); say(`${t.name} defendida! +R$ ${prize}`, 3.5); raidTimer = 200 + Math.random() * 120; }
+      else raidTimer = 60;                             // a briga acabou sem vencedor
+      raid = null; api.save();
     }
   }
 
@@ -422,6 +459,10 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     ready: () => crew.filter((c) => !c.dead && c.away === undefined),
     // manda um capanga fazer algo; back() roda quando ele voltar
     send(seconds, back) { const c = crew.find((q) => !q.dead && q.away === undefined); if (!c) return false; c.away = seconds; c.back = back; return true; },
+    get raid() { return raid && { ...TURFS[raid.turf], by: RIVAL_NAMES[raid.by], left: raid.left }; },
+    raidNow() { raidTimer = 0; },
+    // troca as armas de todos os capangas
+    upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
     state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
     switchWeapon() {
@@ -440,13 +481,13 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       const w = WEAPONS[s.weapon];
       return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${s.ammo[s.weapon]}` : 'Desarmado'}<br>${rankName()}${s.crew ? ` · capangas ${s.crew}` : ''}`;
     },
-    data: () => ({ ammo: s.ammo, weapon: s.weapon, armor: s.armor, respect: s.respect, owned: [...s.owned], turf: [...s.turf], crew: s.crew }),
+    data: () => ({ ammo: s.ammo, weapon: s.weapon, armor: s.armor, respect: s.respect, owned: [...s.owned], turf: [...s.turf], crew: s.crew, gear: s.gear, focus: s.focus, truce: s.truce }),
     restore(d = {}) {
       despawn();
       while (crew.length) remove(crew, 0);
       while (foes.length) remove(foes, 0);
       boss = null; bossDown = false;
-      Object.assign(s, { hp: 100, armor: d.armor || 0, ammo: { ...d.ammo }, weapon: d.weapon ?? -1, respect: d.respect || 0, owned: new Set(d.owned), turf: new Set(d.turf), crew: d.crew || 0 });
+      Object.assign(s, { hp: 100, armor: d.armor || 0, ammo: { ...d.ammo }, weapon: d.weapon ?? -1, respect: d.respect || 0, owned: new Set(d.owned), turf: new Set(d.turf), crew: d.crew || 0, gear: d.gear || 0, focus: d.focus ?? -1, truce: d.truce ?? -1 });
       for (let i = 0; i < s.crew; i++) hire();
       if (s.weapon >= 0) giveGun(player.mesh, s.weapon);
     },

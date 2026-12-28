@@ -45,6 +45,13 @@ const JOBS = [
   { min: 3, air: true, title: 'Voo: carga para a Bolívia', call: 'Pega o jatinho da Família e desce a carga em Santa Rosa. Sem estrada, sem fronteira.', steps: [['Pouse o jatinho na pista da Bolívia', 4660, 160, 0, 'aviao']], dirty: 30000, respect: 800 },
   { min: 3, air: true, title: 'Voo: maleta para o Paraguai', call: 'O pessoal de Ciudad Guaraní espera a maleta. Vai voando.', steps: [['Pouse o jatinho na pista do Paraguai', 4170, 196, 0, 'aviao'], ['Volte e pouse no Rio', 310, 105, 0, 'aviao']], dirty: 34000, respect: 900 },
   { min: 3, air: true, title: 'Voo: pagamento em Campo Grande', call: 'Busca o dinheiro em Campo Grande e traz para Santos.', steps: [['Pouse o jatinho em Campo Grande', 3675, 190, 0, 'aviao'], ['Entregue: pouse em Santos', 2980, 300, 0, 'aviao']], dirty: 26000, respect: 750 },
+  { min: 1, title: 'Proteger o boteco', call: 'Os Ferraz querem cobrar do boteco que é nosso. Vai lá na favela mostrar quem manda.', steps: [['Expulse os Ferraz na subida do morro', -200, -130, 4]], dirty: 4200, respect: 220 },
+  { min: 1, title: 'Convidado da Família', call: 'O padrinho vai receber um convidado. Busca ele no aeroporto do Rio e traz para a casa.', steps: [['Busque o convidado no aeroporto', 290, 27], ['Leve até a Casa da Família', 560, -66]], dirty: 3500, respect: 200 },
+  { min: 2, title: 'O livro dos Vidal', call: 'Os Vidal guardam um livro de contas na Aparecida. Quero na minha mesa.', steps: [['Tome o livro na Aparecida', 1500, -40, 5], ['Entregue na Casa da Família', 560, -66]], dirty: 9500, respect: 420 },
+  { min: 2, wanted: 3, title: 'Fuga da capital', call: 'Deu ruim em São Paulo. Some com os papéis antes que achem.', steps: [['Despiste a polícia'], ['Guarde os papéis em Santos', 3175, 360]], dirty: 11000, respect: 450 },
+  { min: 3, title: 'Guerra no Mercadão', call: 'Campo Grande tem dono novo querendo aparecer. Resolve isso.', steps: [['Enfrente os rivais no Mercadão', 3720, 105, 7]], dirty: 24000, respect: 750 },
+  { min: 4, title: 'Alvo: o patriarca Vidal', call: 'Os Vidal passaram do limite. O velho está em Ciudad Guaraní, bem cercado.', steps: [['Elimine o patriarca e a escolta', 4200, 112, 9]], dirty: 48000, respect: 1400 },
+  { min: 5, title: 'Cúpula na fronteira', call: 'Os chefes da fronteira vão se reunir em Santa Rosa. A mesa é sua se sobrar alguém.', steps: [['Limpe a praça de Santa Rosa', 4620, 60, 10], ['Volte à Casa da Família', 560, -66]], dirty: 90000, respect: 2500 },
   { min: 3, title: 'Negócio em São Paulo', call: 'O pessoal de São Paulo quer conversar. Leva a mala até lá.', steps: [['Pegue a mala na sede', -37, 40], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 15000, respect: 500 },
 ];
 
@@ -197,6 +204,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
       const r = api.rank(), list = JOBS.filter((j) => j.min <= r && (!j.air || s.jet)).reverse().slice(0, 12);
       showMenu(['Serviços da Montenegro', list.map((j) => [`${j.title} — R$ ${j.dirty} sujo`, () => { job = { data: j, i: 0 }; closeMenu(); step(); }])]);
     },
+    get route() { return route; },
     setWaypoint(p) { waypoint = p; routeTimer = 0; if (!p) { route = []; arrows.count = 0; beam.visible = false; } },
     get waypoint() { return waypoint; },
     get job() { return job; }, get ringing() { return ringing > 0; }, get route() { return route; },

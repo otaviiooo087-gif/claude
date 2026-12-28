@@ -6,7 +6,7 @@ const ICONS = {
 };
 const AREAS = [['RIO DE JANEIRO', -75, -5, 30], ['Vila Aurora', 38, -180, 17], ['Morro da Esperança', 290, -120, 17], ['Orla', -80, 152, 17], ['Porto', -262, 92, 17], ['Favela do Morro', -250, -118, 15],
   ['Jardim Montenegro', 575, 48, 17], ['Resende', 820, -95, 22], ['Aparecida', 1500, -125, 22], ['São José dos Campos', 2190, -95, 22], ['VIA DUTRA', 1150, -58, 18], ['SÃO PAULO', 3175, 40, 30], ['Porto de Santos', 3200, 420, 22], ['FRONTEIRA', 3950, -10, 16], ['BOLÍVIA', 4620, -90, 30], ['Santa Rosa', 4620, 120, 17],
-  ['Taubaté', 1160, -10, 20], ['Campo Grande', 3720, 110, 18], ['PARAGUAI', 4200, 130, 20], ['ILHAS CAYMAN', 5320, -170, 24], ['Fortaleza', 5320, -40, 17]];
+  ['Taubaté', 1160, -10, 20], ['Campo Grande', 3720, 110, 18], ['PARAGUAI', 4200, 130, 20], ['ILHAS CAYMAN', 5320, -170, 24], ['Casa da Família', 560, -108, 17], ['Fortaleza', 5320, -40, 17]];
 
 export function createMap({ canvas, roads, points, player, route, onPick }) {
   const g = canvas.getContext('2d'), view = { x: -40, z: 0, s: 1.3 };
