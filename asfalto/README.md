@@ -101,3 +101,7 @@ O Pão de Açúcar (com o Morro da Urca) e o Corcovado usam alturas reais, um po
 
 ## Texturas
 Grama, telha de barro e telha de zinco são fotos CC0 do Poly Haven (leafy_grass, clay_roof_tiles_02, corrugated_iron).
+
+## Prédios
+Fachadas coloridas, faixas de pastilha, escorridos e sujeira de chuva, pichações inventadas, telhado de barro nos
+prédios baixos, laje, cobertura com guarda-corpo, caixas-d'água, heliponto e antena nas torres, pele de vidro nova.

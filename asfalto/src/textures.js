@@ -135,15 +135,50 @@ function home(s) {                       // janela pintada das construções dis
   const map = canvas(s, paintWin);
   return { map, normalMap: normals(canvas(s, paintWin, false), 1.2) };
 }
+// pele de vidro: 4 janelas por 2 andares, cada uma com seu reflexo, persiana ou luz acesa
 function tower(s) {
   return { map: canvas(s, (g) => {
-    const grad = g.createLinearGradient(0, 0, s, s);
-    grad.addColorStop(0, '#8fb0c8'); grad.addColorStop(0.45, '#2c4256'); grad.addColorStop(1, '#5a7890');
-    g.fillStyle = grad; g.fillRect(0, 0, s, s);
-    g.fillStyle = '#b9bdc0'; g.fillRect(0, s * 0.82, s, s * 0.18);
-    g.fillStyle = '#9ea3a7'; g.fillRect(0, 0, s * 0.03, s); g.fillRect(s * 0.5, 0, s * 0.02, s);
+    const cw = s / 4, ch = s / 2;
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 4; x++) {
+        const tone = 0.85 + r() * 0.3, grad = g.createLinearGradient(x * cw, y * ch, (x + 0.6) * cw, (y + 1) * ch);
+        grad.addColorStop(0, `rgb(${150 * tone},${180 * tone},${205 * tone})`); grad.addColorStop(0.5, `rgb(${48 * tone},${68 * tone},${88 * tone})`); grad.addColorStop(1, `rgb(${88 * tone},${116 * tone},${140 * tone})`);
+        g.fillStyle = grad; g.fillRect(x * cw, y * ch, cw, ch);
+        const kind = r();
+        if (kind < 0.2) { g.fillStyle = '#d8d6ce'; g.fillRect(x * cw, y * ch, cw, ch * (0.2 + r() * 0.4)); }                 // persiana
+        else if (kind < 0.27) { g.fillStyle = 'rgba(255,220,150,.45)'; g.fillRect(x * cw, y * ch, cw, ch * 0.82); }       // luz acesa
+        g.fillStyle = 'rgba(210,220,228,.9)'; g.fillRect(x * cw, y * ch, cw * 0.04, ch);
+        g.fillStyle = '#8d969d'; g.fillRect(x * cw, (y + 0.82) * ch, cw, ch * 0.18);                                      // faixa da laje
+        g.fillStyle = '#c6cbd0'; g.fillRect(x * cw, (y + 0.82) * ch, cw, ch * 0.025);
+      }
   }) };
 }
+// escorridos de chuva e sujeira que sobe da calçada (transparente)
+function grime(s) {
+  return canvas(s, (g) => {
+    for (let i = 0; i < 130; i++) {
+      const x = r() * s, len = s * (0.15 + r() * 0.75), grad = g.createLinearGradient(0, 0, 0, len);
+      grad.addColorStop(0, `rgba(48,38,28,${0.18 + r() * 0.3})`); grad.addColorStop(1, 'rgba(48,38,28,0)');
+      g.fillStyle = grad; g.fillRect(x, 0, 1 + r() * s * 0.025, len);
+    }
+  });
+}
+// pichações e um grafite, todos inventados
+function paintwall(s) {
+  return canvas(s, (g) => {
+    const tags = ['VRAU 99', 'SÓ FÉ', 'ZN CREW', 'PAZ NA QUEBRADA', 'TMJ', 'É NÓIS'];
+    g.textAlign = 'center'; g.lineJoin = 'round';
+    tags.forEach((text, i) => {
+      const cx = s * (0.25 + (i % 2) * 0.5), cy = s * (0.16 + Math.floor(i / 2) * 0.33);
+      g.save(); g.translate(cx, cy); g.rotate((r() - 0.5) * 0.14);
+      g.font = `900 ${s * (text.length > 9 ? 0.052 : 0.1)}px Impact, sans-serif`;
+      if (i % 3 === 0) { g.lineWidth = s * 0.02; g.strokeStyle = '#111'; g.strokeText(text, 0, 0); g.fillStyle = `hsl(${r() * 360},80%,55%)`; }
+      else g.fillStyle = ['#16181a', '#1b2a44', '#6e1b1b'][i % 3];
+      g.fillText(text, 0, 0); g.restore();
+    });
+  });
+}
+
 // folha recortada: folíolos de coqueiro ou um cacho de folhas de amendoeira
 function frond(s) {
   return canvas(s, (g) => {
@@ -182,7 +217,9 @@ export function makeMaterials() {
     plain: m(std(photo(plasterC, plasterN), 0.86), 2.5),
     brick: m(std(photo(brickC, brickN, brickR), 0.95), 2),
     home: m(std(home(512), 0.6), 4, 3.6),
-    tower: m(std(tower(256), 0.12, 0.7), 4, 3.6),
+    tower: m(std(tower(1024), 0.1, 0.75, { envMapIntensity: 1.5 }), 6.4, 7.2),
+    grime: m(std({ map: grime(256) }, 1, 0, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 1),
+    picho: m(std({ map: paintwall(1024) }, 0.9, 0, { alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -3 }), 1),
     asphalt: m(std(photo(asphaltC, asphaltN, asphaltR), 0.9, 0, { color: new THREE.Color().setScalar(3) }), 4),
     walk: m(std(mosaic(1024), 0.62), 8),
     concrete: m(std(photo(concreteC, concreteN), 0.88), 3),

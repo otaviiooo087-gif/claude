@@ -218,9 +218,68 @@ function groundFloor(x, face, w, s) {
   }
 }
 
+// decalque: um pedaço da textura colado na parede (nx/nz dizem para onde ela olha)
+function decal(tex, x, y, z, w, h, nx, nz, u0 = 0, v0 = 0, du = 1, dv = 1) {
+  const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * du, v0 + uv.getY(i) * dv);
+  g.rotateY(Math.atan2(nx, nz));
+  add(g, '#ffffff', x, y, z, tex, true);
+}
+
+// acabamento: marcas do tempo, pichação, cobertura, caixas-d'água, casa de máquinas e heliponto
+function details(x, z, w, h, d, color, tower) {
+  const sides = [[0, 1, w, d], [0, -1, w, d], [1, 0, d, w], [-1, 0, d, w]];
+  if (!tower) {
+    for (const [nx, nz, len, dep] of sides) {
+      const out = dep / 2 + 0.2, px = x + nx * out, pz = z + nz * out;
+      decal('grime', px, h - 1.3, pz, len, 2.6, nx, nz, rnd(), 0, len / 9, 1);             // escorrido sob o beiral
+      decal('grime', px, 0.9, pz, len, 1.4, nx, nz, rnd(), 1, len / 9, -1);                 // sujeira da calçada
+      if (nx && rnd() < 0.4) decal('picho', px + nx * 0.03, 1.5, pz + (rnd() - 0.5) * len * 0.3, 3, 1.6, nx, nz, rnd() < 0.5 ? 0 : 0.5, [0.67, 0.34, 0.01][Math.floor(rnd() * 3)], 0.5, 0.32);
+    }
+    if (rnd() < 0.55) {                                                                  // faixa vertical de pastilha
+      const tint = pick(['#9c4a34', '#2f5d73', '#c8a24a', '#4a6b4f', '#e9e4d8', '#6b4a6e']), px = x + (rnd() - 0.5) * w * 0.4;
+      for (const s of [-1, 1]) box(px, z + s * (d / 2 + 0.035), 1.1, h - 3.6, 0.04, tint, 3.55, 'tile');
+    }
+  }
+  const top = h + 0.35;
+  if (!tower && h <= 11 && rnd() < 0.55) {                                                // prédio baixo com telhado de barro
+    const rise = 1.7, half = d / 2 + 0.3, len = Math.hypot(half, rise), tint = pick(['#d8714a', '#b85a38', '#c4664a']);
+    for (const s of [-1, 1]) add(new THREE.BoxGeometry(w + 0.6, 0.14, len).rotateX(s * Math.atan2(rise, half)), tint, x, top + 0.75 + rise / 2 + lift, z + (s * half) / 2, 'telha');
+    for (const s of [-1, 1]) box(x + s * (w / 2 - 0.1), z, 0.2, 1.1, d * 0.6, color, top + 0.5);
+    return;
+  }
+  box(x, z, w - 0.5, 0.08, d - 0.5, pick(['#6d6f72', '#77736c', '#8a5b48', '#5b6166']), h + 0.36, 'concrete');   // laje
+  for (let i = 0; i < 2 + (w > 14 ? 3 : 0); i++) {                                        // caixas-d'água e condensadoras
+    const px = x + (rnd() - 0.5) * w * 0.7, pz = z + (rnd() - 0.5) * d * 0.7;
+    if (rnd() < 0.5) add(new THREE.CylinderGeometry(0.55, 0.48, 0.9, 10), '#2a6fc4', px, top + 0.45 + lift, pz);
+    else { box(px, pz, 1.1, 0.7, 0.6, '#d9dcda', top, 'metal'); box(px, pz + 0.31, 0.5, 0.5, 0.03, '#3a4046', top + 0.1, 'metal'); }
+  }
+  if (h >= 14 && rnd() < 0.6) {                                                           // cobertura recuada com guarda-corpo
+    const cw = w * 0.55, cd = d * 0.55;
+    box(x - w * 0.12, z, cw, 3, cd, color, top);
+    box(x - w * 0.12, z + cd / 2 + 0.03, cw - 0.8, 1.9, 0.05, '#22323a', top + 0.4, 'glass');
+    box(x - w * 0.12, z, cw + 0.6, 0.25, cd + 0.6, '#cfcac0', top + 3, 'concrete');
+    for (const s of [-1, 1]) box(x, z + s * (d / 2 - 0.2), w - 0.5, 0.06, 0.06, '#33383d', top + 1.5, 'metal');
+  }
+  if (tower && h > 30) {
+    if (rnd() < 0.4) {                                                                   // heliponto
+      box(x, z, w * 0.55, 0.3, d * 0.55, '#4b5157', h + 2.3, 'concrete');
+      add(new THREE.TorusGeometry(Math.min(w, d) * 0.2, 0.18, 6, 24).rotateX(Math.PI / 2), '#f2c200', x, h + 2.65, z);
+      for (const s of [-1, 1]) box(x + s * 0.9, z, 0.35, 0.04, 2.6, '#f4f4f0', h + 2.6);
+      box(x, z, 1.8, 0.04, 0.35, '#f4f4f0', h + 2.6);
+    } else {                                                                             // coroamento e antena com luz vermelha
+      box(x, z, w * 0.7, 2.4, d * 0.7, '#9aa4ac', h + 0.35, 'metal');
+      box(x, z, 0.25, 8, 0.25, '#777f86', h + 2.7, 'metal');
+      box(x, z, 0.45, 0.45, 0.45, '#ff3b30', h + 10.7);
+    }
+  }
+}
+
 function building(x, z, w, h, d, color, tex) {
   h = Math.round(h / 3.6) * 3.6;                        // andares inteiros
   const tower = tex === 'tower', style = Math.floor(rnd() * 3);
+  // muitas fachadas brasileiras são coloridas; as claras continuam na mistura
+  if (!tower && rnd() < 0.6) color = pick(['#d98a5f', '#e3b65b', '#8fb3a0', '#7fa3bf', '#c9786a', '#e8d9a8', '#b7c78a', '#c7a6c2', '#cf6f4a']);
   box(x, z, w, h, d, color, 0, tower ? tex : 'plain');
   if (!tower) box(x, z, w + 0.04, 3.5, d + 0.04, pick(['#8a8076', '#6e665c', '#a39a8c', '#5f6468']), 0, 'tile');   // térreo revestido
   box(x, z, w + 0.5, 0.35, d + 0.5, '#cfcac0', h);        // beiral
@@ -243,6 +302,7 @@ function building(x, z, w, h, d, color, tex) {
     }
   }
   if (tex === 'home' && w > 6) shopSigns(x, z, w, d, rnd);
+  details(x, z, w, h, d, color, tower);
   if (rnd() < 0.5) box(x + w * 0.1, z + d * 0.2, 0.12, 6, 0.12, '#444', h + 0.35);   // antena
   solid(x, z, w, d);
 }
@@ -713,7 +773,7 @@ export function buildWorld(scene) {
     }
     for (const bunch of cells.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(bunch), mat);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = !mat.transparent && name !== 'picho'; mesh.receiveShadow = true;
       scene.add(mesh);
     }
   }
