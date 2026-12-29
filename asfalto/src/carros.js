@@ -67,8 +67,8 @@ export const MODELS = {
 };
 // esportivo com modelo 3D pronto (supercarro.js); as medidas servem para o motorista
 MODELS.conceito = { axles: [-1.4, 1.4], floor: 0.3,
-  body: [[-2.1, 0.8, 0.9], [-1, 0.9, 1.0], [1, 0.82, 1.0], [2.1, 0.55, 0.9]],
-  cab: [[-1.3, 0.85], [-0.6, 1.2], [0.2, 1.24], [1.0, 0.8]], roof: [-0.6, 0.2], pillars: [] };
+  body: [[-2.1, 0.46, 0.9], [-1, 0.52, 1.0], [1, 0.5, 1.0], [2.1, 0.4, 0.9]],
+  cab: [[-1.3, 0.55], [-0.6, 1.1], [0.2, 1.14], [1.0, 0.5]], roof: [-0.6, 0.2], pillars: [] };
 export const STYLE_NAMES = ['popular', 'quadrado', 'sedan', 'picapinha', 'hatch', 'besouro', 'suv', 'perua', 'pickup'];
 const R = 0.37, ARCH = 0.45;
 
