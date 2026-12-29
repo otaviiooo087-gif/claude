@@ -83,7 +83,7 @@ export function buildScenery(scene) {
     let hangars = 0;
     for (let x = a.x0 + 16; x < a.x1 - 16 && hangars < 3; x += 30) {
       const z = a.z + 47;
-      if (!free(x, z, 13)) continue;
+      if (!free(x, z, 13) || (x < 500 && z + 6 > 144)) continue;              // nada de hangar na areia
       hangars++;
       b.box(x, 3.6, z + 6, 22, 7.2, 0.5, '#a9b1ba'); for (const s of [-1, 1]) b.box(x + s * 11, 3.6, z, 0.5, 7.2, 12, '#a9b1ba');
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(11.6, 11.6, 13, 24, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.3, 1), new THREE.MeshStandardMaterial({ color: '#c3cbd4', roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide }));

@@ -506,6 +506,26 @@
    "status": "aguarda aprovação"
   },
   {
+   "id": "relevo/pao_de_acucar_corcovado",
+   "categoria": "relevo",
+   "nome": "Pão de Açúcar e Corcovado (alturas reais, reduzidas)",
+   "dimensoes_m": null,
+   "escala": "comprimido para o mapa do jogo",
+   "modelo": "src/relevo.js + src/world.js (landmark)",
+   "materiais": [
+    "rocha",
+    "folhas"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [
+    "docs/referencias/comunidades_paisagem_rj.jpg"
+   ],
+   "versao": 1,
+   "licenca": "Copernicus WorldDEM-30 (GLO-30), textos obrigatórios em README.md",
+   "status": "aguarda aprovação"
+  },
+  {
    "id": "relevo/morros",
    "categoria": "relevo",
    "nome": "Morros de granito com mata",

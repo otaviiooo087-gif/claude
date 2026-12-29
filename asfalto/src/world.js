@@ -1,4 +1,5 @@
 // Cenário: Rio (x ≈ 0), rodovia e São Paulo (x ≈ 900). Unidades em metros, +z é o sul.
+import { PAO, CORCOVADO } from './relevo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ground } from './terrain.js';
@@ -67,6 +68,36 @@ function slope(x0, x1, z0, z1) {
   }
 }
 // morro de granito com mata nas encostas, no perfil dos morros cariocas
+// morro com o relevo de verdade: grade de alturas 97×97, `size` de lado e `h` no pico
+function landmark(data, x, z, size, h, island) {
+  const q = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), n = 97;
+  const geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let v = q[i] / 255;
+    // nas bordas o terreno desce até o chão, para não sobrar um degrau
+    const edge = Math.max(Math.abs(p.getX(i)), Math.abs(p.getZ(i))) / (size / 2), round = Math.hypot(p.getX(i), p.getZ(i)) / (size / 2);
+    v *= 1 - THREE.MathUtils.smoothstep(island ? edge : round, island ? 0.86 : 0.45, 1);
+    p.setY(i, v < 0.012 ? -6 : v * h);
+  }
+  geo.computeVertexNormals();
+  const nn = geo.attributes.normal, col = new Float32Array(p.count * 3);
+  const rock = new THREE.Color('#77716a'), dark = new THREE.Color('#4c4844'), green = new THREE.Color('#2f482a'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const streak = Math.sin(p.getX(i) * 0.7 + p.getY(i) * 0.05) * 0.5 + Math.sin(p.getZ(i) * 0.23 + p.getX(i) * 0.31) * 0.5;
+    c.copy(rock).lerp(dark, THREE.MathUtils.clamp(streak, 0, 1));
+    c.lerp(green, THREE.MathUtils.smoothstep(nn.getY(i) + streak * 0.08, island ? 0.42 : 0.32, island ? 0.66 : 0.5));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  add(geo, '#ffffff', x, -3, z, 'rock');
+  for (let i = 0; i < size * 9; i++) {                        // mata nas partes menos íngremes
+    const k = Math.floor(rnd() * p.count);
+    if (p.getY(i % p.count) === undefined || p.getY(k) < 1 || nn.getY(k) < 0.7) continue;
+    const s = 3 + rnd() * 4;
+    add(new THREE.PlaneGeometry(s, s).rotateY(rnd() * 3.14), '#b9c9a8', x + p.getX(k) + rnd() - 0.5, p.getY(k) - 3 + 1, z + p.getZ(k) + rnd() - 0.5, 'leaves', true);
+  }
+}
+
 export function mountain(x, z, r, h, y = -4) {
   const geo = new THREE.SphereGeometry(1, 72, 44, 0, Math.PI * 2, 0, Math.PI / 2);
   const p = geo.attributes.position, seedA = rnd() * 9, seedB = rnd() * 9;
@@ -348,7 +379,7 @@ function buildRio() {
   // morros com casinhas e o rochedo na baía
   favela(-290, -90, -222, -136);
   for (const [x, z, r, h] of [[-190, -330, 100, 90], [-30, -300, 100, 105], [110, -250, 75, 62], [-430, -40, 80, 85], [-360, -290, 90, 90]]) {
-    mountain(x, z, r, h, -2);
+    if (x === -30) landmark(CORCOVADO, x, z - 20, 280, 135, false); else mountain(x, z, r, h, -2);
     for (let k = 0; k < 130; k++) {                              // casario distante subindo a encosta
       const a = rnd() * Math.PI * 2, t = rnd() * 0.4, rr = r * (1 - t * t * 0.55) + 1;
       const px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr, hh = 2.6 + rnd() * 2.4, w = 3 + rnd() * 2, by = h * t * 0.9;
@@ -359,7 +390,7 @@ function buildRio() {
       if (rnd() < 0.5) box(px, pz, 1.2, 0.8, 1.2, '#2673c4', by + hh + 0.25);
     }
   }
-  mountain(235, 240, 36, 66, -3);
+  landmark(PAO, 270, 290, 200, 92, true);                  // Pão de Açúcar e Morro da Urca
 }
 
 function buildHighway() {

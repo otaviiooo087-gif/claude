@@ -90,3 +90,11 @@ Menu dos capangas e celular: "Delegar serviço" (voltam com dinheiro sujo e resp
 (Chefe de Município para cima) para tomar uma área. De Chefe de Estado para cima o quadro só mostra serviços grandes.
 Paisagem: matas, coqueiros, lavouras, outdoors, pássaros, mobiliário de calçada, morros ao longe; aeroportos com
 torre, hangares, luzes de pista e carrinhos de bagagem.
+
+## Relevo real
+O Pão de Açúcar (com o Morro da Urca) e o Corcovado usam alturas reais, um ponto a cada 30 m, reduzidas
+(src/relevo.js), geradas com o conector Pagespool. Textos obrigatórios da licença, que acompanham os dados:
+
+- produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30
+- Whoever passes these heights on, changed or not, has to pass on both Copernicus texts above and this duty with them.
