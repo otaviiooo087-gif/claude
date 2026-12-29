@@ -1,4 +1,5 @@
 // A casa da Família: o salão da mesa, os capos, a segurança e as reuniões que decidem o rumo (fictício).
+import { Vehicle } from './actors.js';
 import { makePerson, walk } from './actors.js';
 import { REGIONS } from './crime.js';
 

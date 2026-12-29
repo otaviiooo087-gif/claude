@@ -549,6 +549,26 @@
    "status": "aguarda aprovação"
   },
   {
+   "id": "veiculo/falcao_gt",
+   "categoria": "veiculo",
+   "nome": "Falcão GT (modelo 3D Car Concept)",
+   "dimensoes_m": null,
+   "escala": "1 unidade = 1 m",
+   "modelo": "assets/conceito.glb",
+   "materiais": [
+    "pintura",
+    "vidro",
+    "borracha",
+    "interior"
+   ],
+   "texturas": [],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC BY 4.0, (c) 2024 Darmstadt Graphics Group GmbH (Eric Chadwick); modificado",
+   "status": "aguarda aprovação"
+  },
+  {
    "id": "relevo/morros",
    "categoria": "relevo",
    "nome": "Morros de granito com mata",

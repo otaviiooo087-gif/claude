@@ -1,6 +1,7 @@
 // Carrocerias em superfícies curvas (seções transversais ao longo do comprimento),
 // com caixas de roda, vidros, colunas, rodas de liga, placas e pintura de viatura e táxi.
 // Modelos originais, sem marcas reais.
+import { attachSupercar } from './supercarro.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -64,6 +65,10 @@ export const MODELS = {
     body: [[-2.26, 0.9, 0.88], [-2.18, 1.08, 0.95], [-0.6, 1.09, 0.97], [0.9, 1.05, 0.96], [1.55, 0.94, 0.94], [1.92, 0.8, 0.87], [2.07, 0.6, 0.76]],
     cab: [[-0.6, 1.08], [-0.48, 1.68], [0.18, 1.74], [0.55, 1.68], [1.08, 1.04]], roof: [-0.48, 0.55], pillars: [0.02] },
 };
+// esportivo com modelo 3D pronto (supercarro.js); as medidas servem para o motorista
+MODELS.conceito = { axles: [-1.4, 1.4], floor: 0.3,
+  body: [[-2.1, 0.8, 0.9], [-1, 0.9, 1.0], [1, 0.82, 1.0], [2.1, 0.55, 0.9]],
+  cab: [[-1.3, 0.85], [-0.6, 1.2], [0.2, 1.24], [1.0, 0.8]], roof: [-0.6, 0.2], pillars: [] };
 export const STYLE_NAMES = ['popular', 'quadrado', 'sedan', 'picapinha', 'hatch', 'besouro', 'suv', 'perua', 'pickup'];
 const R = 0.37, ARCH = 0.45;
 
@@ -198,6 +203,7 @@ let made = 0;
 // monta um carro em g; devolve as luzes da viatura (ou undefined)
 export function buildCar(g, kind, style, color) {
   const name = kind === 'police' ? 'serrano' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name];
+  if (name === 'conceito') { attachSupercar(g, color); return undefined; }
   const body = paint(kind === 'taxi' ? '#f2b705' : kind === 'police' ? '#101215' : color);
   const roofPaint = kind === 'police' ? paint('#eef0f2') : body;
   add(g, cached('body' + name, () => bodyGeo(m)), body);

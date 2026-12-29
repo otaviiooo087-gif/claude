@@ -22,6 +22,7 @@ export const FLEET = [
   { name: 'Serrano do Chefe de Município', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
   { name: 'Imperial do Chefe de Estado', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
   { name: 'Soberano, a limusine do Chefe de País', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
+  { name: 'Falcão GT, o esportivo do chefe', rank: 3, price: 200000, kind: 'car', style: 'conceito', color: '#8a0f1a' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
 // o que cada patente entrega de graça (índices de FLEET)

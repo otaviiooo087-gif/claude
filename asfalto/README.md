@@ -105,3 +105,9 @@ Grama, telha de barro e telha de zinco são fotos CC0 do Poly Haven (leafy_grass
 ## Prédios
 Fachadas coloridas, faixas de pastilha, escorridos e sujeira de chuva, pichações inventadas, telhado de barro nos
 prédios baixos, laje, cobertura com guarda-corpo, caixas-d'água, heliponto e antena nas torres, pele de vidro nova.
+
+## Carro 3D (Falcão GT)
+Modelo "Car Concept", (c) 2024 Darmstadt Graphics Group GmbH, modelo e texturas de Eric Chadwick,
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), de KhronosGroup/glTF-Sample-Assets.
+Modificado: menos polígonos, texturas de 512 px, sem logotipos. Há um estacionado na Casa da Família e outro
+à venda na garagem (Chefe de Município, R$ 200000).

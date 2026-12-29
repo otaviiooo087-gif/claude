@@ -540,6 +540,8 @@ function driveChauffeur(dt) {
 });
 const convoy = createConvoy({ scene, player, api: { rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), style: () => rankCar(crime.rank())?.style || 'sedan', route: () => chauffeur ? chauffeur.route.slice(chauffeur.i) : empire.route } });
 const family = createFamily({ scene, player, crime, say, save: () => save(), showMenu: (m) => { showMenu(m); openAt.sticky = true; }, closeMenu, money: () => money, pay: (n) => (money += n) });
+// o esportivo do chefe fica estacionado na Casa da Família
+parked.push(new Vehicle(scene, 'car', 546, -64, Math.PI / 2, '#8a0f1a', 'conceito'));
 const summit = createSummit({
   scene, player, say, showMenu: (m) => { showMenu(m); openAt.sticky = true; }, closeMenu,
   api: {
