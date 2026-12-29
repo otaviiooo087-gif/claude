@@ -6,7 +6,7 @@ import { roads, gpsLink } from './world.js';
 import { batch, block, sign } from './imoveis.js';
 
 const STREET = -190, ROAD_X = 650, Z0 = -284, Z1 = -198;     // rua das residências e fundos / frente dos muros
-export const KEEPOUT = [[396, 1104, -290, -180], [641, 659, -190, -46]];   // sem mato nem casas soltas
+export const KEEPOUT = [[396, 1104, -290, -180], [641, 659, -190, -46], [1090, 1470, -295, -183]];   // sem mato nem casas soltas
 const base = { z: -255, face: 1, price: 0, rent: 0, bills: 0, floor: '#d8cdb8' };
 // rank: patente que libera. cars: o que fica na garagem. pad: tem heliponto.
 export const ESTATES = [
@@ -24,7 +24,10 @@ export const ESTATES = [
 export const estateFor = (rank) => ESTATES.filter((e) => e.rank <= rank).at(-1) || null;
 export const padOf = (e) => [e.x - e.w / 2 - 14, -240];
 
-export function createEstates({ scene, parked }) {
+const GREETINGS = ['Segurança: "Boa noite, chefe. Tudo tranquilo no perímetro."', 'Segurança: "Coé, patrão! Ninguém passa sem o meu aval."',
+  'Segurança: "Ô meu, hoje tá suave, pode descansar."', 'Segurança: "Carro abastecido e helicóptero no jeito, é só falar."', 'Segurança: "A Família manda um abraço, chefe."'];
+export function createEstates({ scene, parked, say }) {
+  let hush = 0;
   const b = batch();
   const lay = (x, z, w, d) => { b.box(x, 0.07, z, w, 0.1, d, '#3b3e43'); roads.push({ x: x - w / 2, z: z - d / 2, w, d }); };
   lay(ROAD_X, (-40 + STREET) / 2, 10, -40 - STREET);
@@ -72,8 +75,11 @@ export function createEstates({ scene, parked }) {
       });
       if (e.rank >= 10) { const h = buildHeli(); h.g.userData.inside.visible = false; h.g.position.set(e.x + e.w / 2 + 16, 0, -222); scene.add(h.g); place.extra = h.g; }
     },
-    update(pos) {
+    update(pos, dt = 0) {
+      hush -= dt;
       for (const place of places) {
+        // quem passa perto de um segurança é cumprimentado
+        if (hush <= 0 && place.guards?.some((g) => Math.hypot(pos.x - g.position.x, pos.z - g.position.z) < 3.5)) { hush = 25; say(GREETINGS[Math.floor(Math.random() * GREETINGS.length)], 3); }
         const near = Math.hypot(pos.x - place.e.x, pos.z - place.e.z) < 190;
         if (near && !place.guards) place.guards = guard(place.e);
         if (!near && place.guards) { for (const g of place.guards) scene.remove(g); place.guards = null; }

@@ -2,8 +2,6 @@ import { collideCar } from './actors.js';
 // Escolta da Família: o carro do chefe no meio, batedor na frente, motos dos lados, carros atrás e jatos no ar.
 import * as THREE from 'three';
 import { Vehicle, makePerson, walk } from './actors.js';
-import { buildPlane, dressJet } from './avioes.js';
-import { buildHeli } from './helicoptero.js';
 
 // cada posição da formação: f = metros à frente (+) ou atrás (−) do chefe, side = lado, min = patente que libera
 export const SLOTS = [
@@ -18,10 +16,9 @@ export const SLOTS = [
   { key: 'retaguarda3', min: 9, kind: 'car', f: -30, side: 0 },
   { key: 'retaguarda4', min: 11, kind: 'car', f: -39, side: 0 },
 ];
-export const HELI_ESCORT = [6, 9];                          // patentes que ganham o 1º e o 2º helicóptero
 export function createConvoy({ scene, player, api }) {
   let on = true;
-  const cars = [], motos = [], guards = [], jets = [], helis = [], trail = [], slots = new Map();
+  const cars = [], motos = [], guards = [], trail = [], slots = new Map();
   let meet = null;                                   // ponto onde o comboio está esperando
   const wanted = () => (on ? SLOTS.filter((s) => api.rank() >= s.min) : []);
   const dismiss = () => { for (const g of guards.splice(0)) scene.remove(g); };
@@ -68,37 +65,6 @@ export function createConvoy({ scene, player, api }) {
       placed.push(c);
     }
   }
-  // helicópteros de escolta voando por cima do comboio
-  let clock = 0;
-  function air(dt, lead) {
-    clock += dt;
-    const n = on && lead ? HELI_ESCORT.filter((r) => api.rank() >= r).length : 0;
-    while (helis.length < n) { const h = buildHeli(); h.g.userData.inside.visible = false; h.g.visible = false; scene.add(h.g); helis.push(h); }
-    helis.forEach((h, i) => {
-      if (i >= n) { h.g.visible = false; return; }
-      const a = clock * 0.25 + i * Math.PI;
-      goalH.set(lead.pos.x + Math.sin(a) * 17, lead.pos.y + 19 + i * 4, lead.pos.z + Math.cos(a) * 17);
-      if (!h.g.visible || h.g.position.distanceTo(goalH) > 150) { h.g.position.copy(goalH); h.g.visible = true; }
-      h.g.position.lerp(goalH, 1 - Math.exp(-dt * 1.5));
-      h.g.rotation.y = lead.h;
-      h.rotor.rotation.y += dt * 26; h.tail.rotation.x += dt * 40;
-    });
-  }
-  const goalH = new THREE.Vector3();
-  const offset = new THREE.Vector3(), goal = new THREE.Vector3();
-  function wing(dt, jet) {
-    const flying = !!jet && jet.alt > 3 && on && api.rank() >= 3;
-    if (!flying) { for (const j of jets) j.visible = false; return; }
-    while (jets.length < 2) { const j = dressJet(buildPlane('jato')); j.visible = false; j.userData.inside.visible = false; j.rotation.order = 'YXZ'; scene.add(j); jets.push(j); }
-    jets.forEach((j, i) => {
-      offset.set(i ? -15 : 15, -1, 3).applyQuaternion(jet.mesh.quaternion);
-      goal.copy(jet.pos).add(offset); goal.y = Math.max(2, goal.y);
-      if (!j.visible) { j.position.copy(goal); j.position.y += 14; j.visible = true; }
-      j.position.lerp(goal, 1 - Math.exp(-dt * 3));
-      j.quaternion.slerp(jet.mesh.quaternion, 1 - Math.exp(-dt * 4));
-    });
-  }
-
   return {
     get on() { return on; },
     toggle() { on = !on; if (!on) clear(); return on; },
@@ -106,7 +72,7 @@ export function createConvoy({ scene, player, api }) {
     cars,
     // o chefe assumiu um dos carros: ele sai da escolta
     take(c) { const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); for (const [k, v] of slots) if (v === c) slots.delete(k); },
-    get count() { return { cars: cars.length, motos: motos.length, guards: guards.length, jets: jets.filter((j) => j.visible).length, helis: helis.filter((h) => h.g.visible).length }; },
+    get count() { return { cars: cars.length, motos: motos.length, guards: guards.length }; },
     // comboio parado e pronto: o carro do chefe no meio; h é para onde ele aponta
     welcome(x, z, h) {
       clear();
@@ -130,8 +96,6 @@ export function createConvoy({ scene, player, api }) {
     },
     update(dt, pos) {
       const c = player.car;
-      wing(dt, c?.kind === 'plane' ? c : null);
-      air(dt, c && c.kind !== 'plane' && c.kind !== 'boat' ? c : null);
       if (c && c.kind !== 'plane' && c.kind !== 'boat') {
         if (meet) { dismiss(); meet = null; }                       // entraram nos carros
         if (wanted().length) follow(dt, c); else if (cars.length || motos.length) clear();

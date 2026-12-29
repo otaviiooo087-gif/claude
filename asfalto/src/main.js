@@ -7,7 +7,7 @@ import { spots, bumps } from './street.js';
 import { SHOP_ITEMS } from './shops.js';
 import { ground } from './terrain.js';
 import { loadSkins, updateSkins, setOutfit } from './skins.js';
-import { Plane, buildPlane } from './avioes.js';
+import { Plane, dressJet, buildPlane } from './avioes.js';
 import { viewmodel } from './armas.js';
 import { glass } from './carros.js';
 import { createEmpire, JET, rankCar } from './imperio.js';
@@ -27,6 +27,8 @@ import { createSummit } from './chefes.js';
 import { createFavors } from './favores.js';
 import { createEstates, ESTATES, padOf } from './mansoes.js';
 import { createPromo, benefits } from './promocao.js';
+import { createAirCover } from './aerea.js';
+import { createPowers, buildDistrict } from './poderes.js';
 import { createOps } from './operacoes.js';
 import { buildScenery } from './paisagem.js';
 import { createFavelaLife } from './favelavida.js';
@@ -375,7 +377,7 @@ function updateCards(dt, pos) {
 }
 
 // ---------- progresso ----------
-const progress = () => ({ v: 2, homes: homes.data(), mission, money, cards: [...found], crime: crime.data(), city: city.data(), love: romance.data(), empire: empire.data(), favors: favors.data() });
+const progress = () => ({ v: 2, homes: homes.data(), mission, money, cards: [...found], crime: crime.data(), city: city.data(), love: romance.data(), empire: empire.data(), favors: favors.data(), powers: powers.data() });
 const SAVE = 'asfalto-save';
 // salvamento: versão no arquivo e cópia do anterior; se o principal estiver estragado, volta a cópia
 const valid = (d) => d && typeof d === 'object' && Number.isFinite(d.mission) && Number.isFinite(d.money);
@@ -414,6 +416,7 @@ function press(code) {
     else {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
+        ['Poderes da patente', () => setTimeout(powers.open)],
         ['Marcar reunião com um chefe (pedir favor)', () => setTimeout(favors.open)],
         [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o helicóptero', () => { closeMenu(); callHeli(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)], ['Escada de cargos', () => setTimeout(ladderMenu)], ['Convocar reunião de chefes', () => { closeMenu(); summit.convene(); }], ['Delegar serviço aos capangas', () => setTimeout(ops.missions)], ['Mandar comboio armado', () => setTimeout(ops.invade)],
         ...(crime.rank() >= TREASURER && city.state.dirty ? [[`Caixa da Família: lavar R$ ${city.state.dirty} (fica 85%)`, () => { const got = Math.round(city.state.dirty * 0.85); city.state.dirty = 0; money += got; closeMenu(); say(`O tesoureiro lavou tudo: +R$ ${got}`, 3); save(); }]] : []), ...(crime.raid ? [[`Traçar rota para defender ${crime.raid.name}`, () => { closeMenu(); empire.setWaypoint({ x: crime.raid.x, z: crime.raid.z, label: crime.raid.name }); }]] : []),
@@ -446,6 +449,7 @@ function showMenu([title, options]) {
   x.textContent = 'Fechar (Esc)'; x.onclick = closeMenu; box.append(x);
   box.style.display = 'flex'; openAt = player.mesh.position.clone();
 }
+const jetFare = () => (powers.owns('Aeroporto Particular') || powers.owns('Revenda de Jatinhos') ? 0 : 800);
 function airportMenu() {
   const p = player.mesh.position;
   const hall = publics.findIndex((b) => b.kind === 'aero' && b.inside(p.x, p.z));
@@ -463,12 +467,12 @@ function airportMenu() {
     if (money < JET.legal) return say('Dinheiro insuficiente', 1.5);
     money -= JET.legal; empire.state.jet = true; closeMenu(); say('O jatinho é seu: está na pista do Rio', 3); save();
   }]);
-  else flights.unshift(['✈ Pilotar o jatinho da Família daqui', () => { closeMenu(); flyFrom(from); }], ['✈ Jatinho com piloto particular — R$ 800', () => setTimeout(() => {
+  else flights.unshift(['✈ Pilotar o jatinho da Família daqui', () => { closeMenu(); flyFrom(from); }], [`✈ Jatinho com piloto particular — ${jetFare() ? `R$ ${jetFare()}` : 'de graça (aeroporto seu)'}`, () => setTimeout(() => {
     const goal = objective(), best = goal ? airportOf(goal) : -1;
     const all = AIRPORTS.map((to, i) => [to, i]).filter(([, i]) => i !== at).sort(([, i], [, j]) => (j === best) - (i === best));
     showMenu(['Comandante: qual o destino?', all.map(([to, i]) => [i === best ? `★ Missão: ${to.name}` : to.name, () => {
-      if (money < 800) return say('Dinheiro insuficiente', 1.5);
-      money -= 800; wanted = 0; closeMenu(); startTrip(at, i, true); say(`Comandante: "Bem-vindo a bordo. Próxima parada, ${to.name}."`, 3.5);
+      if (money < jetFare()) return say('Dinheiro insuficiente', 1.5);
+      money -= jetFare(); wanted = 0; closeMenu(); startTrip(at, i, true); say(`Comandante: "Bem-vindo a bordo. Próxima parada, ${to.name}."`, 3.5);
     }])]);
     openAt.sticky = true;
   })]);
@@ -552,6 +556,20 @@ const family = createFamily({ scene, player, crime, say, save: () => save(), sho
 parked.push(new Vehicle(scene, 'car', 546, -64, Math.PI / 2, '#8a0f1a', 'conceito'));
 parked.push(new Vehicle(scene, 'car', 546, -57, Math.PI / 2, '#0b0c0e', 'colosso'));
 parked.push(new Vehicle(scene, 'car', 546, -50, Math.PI / 2, '#0b0c0e', 'imperial'));
+buildDistrict(scene)(parked);
+const air = createAirCover({
+  scene, say, shot: (k, v) => shotSound(k, v), rank: () => (empire.state.family === 'sim' ? crime.rank() : 0),
+  fight: { underFire: () => crime.underFire(), threats: (p, r) => crime.threats(p, r), airShot: (a, f, d) => crime.airShot(a, f, d), blast: (x, z, r, d) => crime.blast(x, z, r, d) },
+});
+const powers = createPowers({
+  say, showMenu: (m) => { showMenu(m); openAt.sticky = true; }, closeMenu,
+  api: {
+    rank: () => (empire.state.family === 'sim' ? crime.rank() : 0), money: () => money, pay: (n) => (money += n), gain: (n) => crime.gain(n), save: () => save(),
+    dirty: (n) => (city.state.dirty += n), send: (t, back) => crime.send(t, back), lose: () => crime.lose(), war: () => crime.raidNow(),
+    wanted: () => wanted, wantedSet: (n) => (wanted = n), addWanted: (n) => addWanted(n), clearWanted: () => (wanted = 0),
+    owned: (i) => crime.state.owned.has(i), party: () => events.fireworks(8),
+  },
+});
 const summit = createSummit({
   scene, player, say, showMenu: (m) => { showMenu(m); openAt.sticky = true; }, closeMenu,
   api: {
@@ -613,6 +631,7 @@ const HELI_RANK = 4, HELI_HOME = [590, -64, -Math.PI / 2];
 const heli = new Heli(scene, ...HELI_HOME);
 const favela = createFavelaLife(scene);
 const canHeli = () => empire.state.family === 'sim' && crime.rank() >= HELI_RANK;
+window.__air = () => air.count;
 function heliDestinations(go) {
   const at = heli.pos;
   const list = [['Casa da Família', HELI_HOME[0], HELI_HOME[1]], ...AIRPORTS.filter((a) => !a.private).map((a) => [`Aeroporto · ${a.name}`, a.board[0] - 6, a.z - 14]),
@@ -674,7 +693,7 @@ function ladderMenu() {
   openAt.sticky = true;
 }
 // ---------- suborno (mecânica de jogo) ----------
-const bribePrice = () => Math.round(700 * wanted * wanted * (1 - perks(crime.level()).bribe));
+const bribePrice = () => Math.round(700 * wanted * wanted * (1 - perks(crime.level()).bribe) * (powers.state.police ? 0.4 : 1));
 function bribe() {
   if (!wanted || trip) return;
   const price = bribePrice();
@@ -813,6 +832,7 @@ const empire = createEmpire({
     wanted: () => wanted, addWanted: (n) => addWanted(n), spawnFoes: (x, z, n) => crime.spawnFoes(x, z, n),
     landed: () => player.car?.kind === 'plane' && player.car.alt < 0.5,
     drop: (list) => crime.drop(list),
+    dealer: () => powers.owns('Revenda de Carros Montenegro'),
     byPilot: (x, z) => { if (!flown || Math.hypot(flown.x - x, flown.z - z) > 220) return false; flown = null; return true; },
     outfit: (o) => setOutfit(o), decline: () => startMission(MISSIONS.length), free: () => !impacts.fallen && !trip && !openAt,
     deliver: (v) => {
@@ -842,7 +862,7 @@ const objective = () => {
 const airportOf = (p) => AIRPORTS.map((a, i) => [a, i]).filter(([a]) => !a.private).sort(([a], [b]) => Math.hypot(a.board[0] - p.x, a.z - p.z) - Math.hypot(b.board[0] - p.x, b.z - p.z))[0][1];
 const airliner = buildPlane('comercial');
 airliner.visible = false; airliner.rotation.order = 'YXZ'; scene.add(airliner);
-const privateJet = buildPlane('jato');
+const privateJet = dressJet(buildPlane('jato'));
 privateJet.visible = false; privateJet.userData.inside.visible = false; privateJet.rotation.order = 'YXZ'; scene.add(privateJet);
 let ship = airliner;
 function startTrip(from, to, vip = false) {
@@ -908,7 +928,7 @@ const homes = createHomes({
   },
 });
 let sleeping = false;
-const estates = createEstates({ scene, parked });
+const estates = createEstates({ scene, parked, say });
 const promo = createPromo(() => { const h = homes.home(); empire.setWaypoint({ x: h.door.x, z: -190, label: h.p.name }); });
 // casa, carros e helicóptero da patente; e o aviso quando ela muda
 function checkRank() {
@@ -924,6 +944,7 @@ function checkRank() {
   const top = RANKS.length - 1, rank = crime.rank();
   promo.show(crime.rankName(), benefits(rank, Math.min(seen, top)), !!ESTATES.find((e) => e.rank > Math.min(seen, top) && e.rank <= rank));
   beep(660); setTimeout(() => beep(880), 140); setTimeout(() => beep(1100), 280);
+  events.fireworks(10);
   save();
 }
 // ---------- mapa grande ----------
@@ -1537,7 +1558,9 @@ function frame(now) {
     moneyToast();
     updateStreet(pos);
     convoy.update(dt, pos);
-    estates.update(pos); if (started && !trip && !impacts.fallen) checkRank();
+    air.update(dt, trip ? (ship === privateJet ? { kind: 'plane', mesh: ship, pos: ship.position, h: ship.rotation.y } : null) : player.car, convoy.on && !impacts.fallen);
+    powers.update(dt);
+    estates.update(pos, dt); if (started && !trip && !impacts.fallen) checkRank();
     family.update(dt); updateHouse(pos); summit.update(dt, pos); ops.update(dt); scenery.update(dt);
     heli.update(dt, player.car === heli); favela.update(dt);
     if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
@@ -1570,6 +1593,7 @@ function boot(data) {
   city.restore(d?.city);
   romance.restore(d?.love);
   favors.restore(d?.favors);
+  powers.restore(d?.powers);
   empire.restore(d?.empire);
   homes.restore(d?.homes);
   homes.grant(crime.rank());
@@ -1581,7 +1605,7 @@ function boot(data) {
   $('new').style.display = 'inline-block';
 }
 $('new').onclick = () => {
-  money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); favors.restore(); empire.restore(); homes.restore(); leavePlane(); startMission(0); save();
+  money = 0; wanted = 0; found.clear(); crime.restore(); city.restore(); romance.restore(); favors.restore(); powers.restore(); empire.restore(); homes.restore(); leavePlane(); startMission(0); save();
   player.mesh.position.set(-45, 0, 46);
   $('play').click();
 };

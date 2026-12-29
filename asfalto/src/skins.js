@@ -222,7 +222,7 @@ export function updateSkins(dt, center, limit) {
       s.gun.position.copy(s.holder.worldToLocal(s.hand.getWorldPosition(v)));
       s.gun.position.y -= 0.035; s.gun.position.z += 0.04;
       s.gun.rotation.x = g.userData.aiming > 0 ? 0 : s.weapon && s.weapon !== 4 ? 0.75 : 1.35;   // abaixada quando não atira
-      s.gun.visible = !g.userData.ride && !g.userData.sit && !g.userData.fp && !dying;
+      s.gun.visible = !g.userData.ride && (!g.userData.sit || g.userData.armed) && !g.userData.fp && !dying;
     }
   }
 }

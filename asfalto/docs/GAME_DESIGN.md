@@ -33,3 +33,8 @@ A organização Montenegro (fictícia) faz uma proposta que pode ser aceita, rec
 - Ao subir de cargo aparece um cartão com o que foi liberado (`src/promocao.js`, calculado a partir das próprias tabelas do jogo).
 - Cinco residências em condomínio fechado (`src/mansoes.js`): Chefe de Bairro, de Cidade, de Estado, de Países e Don Mundial. Vêm com a patente, não se compram nem se vendem.
 - Ao chegar uma melhor, o protagonista se muda e o jogo passa a começar nela; dá para trocar em "Morar aqui".
+
+## Escolta aérea, poderes e negócios (ficção, mecânicas arcade)
+- `src/aerea.js`: de Chefe de Países em diante, helicópteros com atiradores nas portas; mísseis a partir da patente 8. Caças pretos com mísseis quando o chefe voa. Só abrem fogo quando o chefe é atacado.
+- `src/poderes.js` (celular → Poderes da patente): chefe de polícia, prefeito e presidente de uma república inventada; ordens contra chefes rivais e autoridades fictícias, sem detalhar método.
+- Hotéis, revenda de carros, aeroporto particular e revenda de jatinhos entram no mesmo sistema de empresas (renda e lavagem). Revenda de carros: veículos pela metade do preço; aeroporto ou revenda de jatinhos: voo com piloto de graça.

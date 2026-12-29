@@ -177,12 +177,14 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
       },
     ])]);
   }
+  // com revenda própria, o veículo sai pela metade do preço
+  const cost = (v) => (api.dealer() ? Math.round(v.price / 2) : v.price);
   function garage() {
     showMenu(['Garagem da Família', [
       ...FLEET.map((v, i) => [
-        s.fleet.includes(i) ? `Chamar ${v.name}` : `${lock(v.rank)}${v.name} — R$ ${v.price}`,
+        s.fleet.includes(i) ? `Chamar ${v.name}` : `${lock(v.rank)}${v.name} — R$ ${cost(v)}`,
         () => {
-          if (s.fleet.includes(i)) api.deliver(v); else buy(v.price, v.rank, () => { s.fleet.push(i); api.deliver(v); });
+          if (s.fleet.includes(i)) api.deliver(v); else buy(cost(v), v.rank, () => { s.fleet.push(i); api.deliver(v); });
           closeMenu();
         },
       ]),

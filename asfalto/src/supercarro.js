@@ -12,7 +12,7 @@ import caca from '../assets/caca.glb';
 
 // eye: olhos do motorista (só nos modelos que têm interior próprio)
 export const CARS3D = {
-  caca: { data: caca, scale: 19, turn: Math.PI },                  // jato da Família (modelo enviado pelo usuário)
+  caca: { data: caca, scale: 19, turn: Math.PI, recolor: { '^': ['#0d0e12', 0.3, 0.75] } },                  // jato da Família (modelo enviado pelo usuário)
   conceito: { data: conceito },
   colosso: { data: escalade, scale: 0.578, eye: [0.47, 1.55, 0.2], body: /^car body/, smooth: 1.1,
     recolor: { '^interior$': ['#1d1e23', 0.7, 0.1], 'combined_texture': ['#2a2c30', 0.35, 0.8], '^EGraphics': ['#3a3d42', 0.3, 0.9] } },   // couro escuro e sem o brasão

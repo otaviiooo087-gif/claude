@@ -37,6 +37,11 @@ export const BUSINESSES = [
   { name: 'Boate', x: 112, z: -32, price: 9000, rank: 2 },
   { name: 'Transportadora', x: -262, z: 32, price: 15000, rank: 3 },
   { name: 'Hotel', x: 3212, z: 48, price: 25000, rank: 4 },
+  { name: 'Hotel Atlântico', x: 1150, z: -199, price: 150000, rank: 4 },
+  { name: 'Revenda de Carros Montenegro', x: 1215, z: -199, price: 300000, rank: 5 },
+  { name: 'Hotel Imperador', x: 1280, z: -199, price: 420000, rank: 6 },
+  { name: 'Aeroporto Particular', x: 1345, z: -199, price: 900000, rank: 8 },
+  { name: 'Revenda de Jatinhos', x: 1425, z: -199, price: 1200000, rank: 9 },
 ];
 export const TURFS = [
   { name: 'Porto', x: -225, z: 75, r: 34, men: 4, gang: '#4a1d6b' },
@@ -451,6 +456,13 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (api.money() < price) return say('Dinheiro insuficiente', 1.5);
     api.pay(-price); then(); beep(700); api.save();
   }
+  // fogo vindo de cima (helicópteros e caças)
+  function airShot(from, f, dmg) {
+    const tr = tracers[next++ % tracers.length], p = tr.l.geometry.attributes.position, to = f.mesh.position;
+    p.setXYZ(0, from.x, from.y, from.z); p.setXYZ(1, to.x, to.y + 1.2, to.z); p.needsUpdate = true;
+    tr.l.visible = true; tr.t = 0.06;
+    hurt(f, dmg, true, from);
+  }
   function upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); }
   // armas dos capangas: aceita dinheiro limpo e sujo
   function gearItem() {
@@ -530,7 +542,10 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       battle = { i, men, gang, done, t: 0, over: 0 };
     },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
-    state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
+    state: s, foes, crew, update, airShot,
+    underFire: () => hurtAgo < 7,
+    threats: (at, r) => foes.filter((f) => !f.dead && Math.hypot(f.mesh.position.x - at.x, f.mesh.position.z - at.z) < r),
+    blast(x, z, r, dmg) { for (const f of foes) if (!f.dead && Math.hypot(f.mesh.position.x - x, f.mesh.position.z - z) < r) hurt(f, dmg, true, { x, z, y: 0 }); }, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
     switchWeapon() {
       const have = Object.keys(s.ammo).map(Number).sort();
       if (!have.length) return say('Compre uma arma na armaria', 1.5);

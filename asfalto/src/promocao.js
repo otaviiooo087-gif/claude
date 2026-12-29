@@ -1,6 +1,7 @@
 // Cartão de promoção: avisa a nova patente e o que ela libera.
 import { RANKS, WEAPONS, TURFS, BUSINESSES, perks } from './crime.js';
-import { SLOTS, HELI_ESCORT } from './comboio.js';
+import { SLOTS } from './comboio.js';
+import { heliCount, jetCount } from './aerea.js';
 import { ESTATES } from './mansoes.js';
 import { FLEET } from './imperio.js';
 
@@ -12,8 +13,12 @@ export function benefits(rank, prev) {
   if (RANKS[rank].crew) out.push(`🕴️ Até ${RANKS[rank].crew} capangas`);
   const cars = SLOTS.filter((s) => s.min <= rank && s.kind === 'car').length, motos = SLOTS.filter((s) => s.min <= rank && s.kind === 'moto').length;
   if (SLOTS.some((s) => between(s.min))) out.push(`🚘 Comboio com ${cars} carro(s)${motos ? ` e ${motos} motos` : ''}`);
-  const air = HELI_ESCORT.filter((r) => r <= rank).length;
-  if (HELI_ESCORT.some(between)) out.push(`🚁 ${air} helicóptero(s) escoltando o comboio`);
+  if (heliCount(rank) > heliCount(prev)) out.push(`🚁 ${heliCount(rank)} helicóptero(s) de escolta com atiradores nas portas${rank >= 8 ? ' e mísseis' : ''}`);
+  if (jetCount(rank) > jetCount(prev)) out.push(`✈️ ${jetCount(rank)} caças de escolta com mísseis quando você voa`);
+  if (between(4)) out.push('👮 Poder de colocar e tirar o chefe de polícia');
+  if (between(5)) out.push('🏛️ Poder sobre o prefeito e ordem contra chefes rivais');
+  if (between(7)) out.push('🤫 Ordem para calar autoridades inimigas');
+  if (between(9)) out.push('🇧🇷 Poder de eleger ou derrubar o presidente');
   if (between(2)) out.push('🚗 Carro da Família com motorista');
   if (between(3)) out.push('🤝 Reunião de chefes na Casa da Família');
   if (between(4)) out.push('✈️ Jatinho e helicóptero da Família');
