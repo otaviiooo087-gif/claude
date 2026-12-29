@@ -38,3 +38,7 @@ A organização Montenegro (fictícia) faz uma proposta que pode ser aceita, rec
 - `src/aerea.js`: de Chefe de Países em diante, helicópteros com atiradores nas portas; mísseis a partir da patente 8. Caças pretos com mísseis quando o chefe voa. Só abrem fogo quando o chefe é atacado.
 - `src/poderes.js` (celular → Poderes da patente): chefe de polícia, prefeito e presidente de uma república inventada; ordens contra chefes rivais e autoridades fictícias, sem detalhar método.
 - Hotéis, revenda de carros, aeroporto particular e revenda de jatinhos entram no mesmo sistema de empresas (renda e lavagem). Revenda de carros: veículos pela metade do preço; aeroporto ou revenda de jatinhos: voo com piloto de graça.
+
+## Comboio e tiroteio
+- Os carros de trás seguem o rastro do chefe; o batedor dirige sozinho escolhendo a rua e, quando o chefe vira, volta para a fila e ultrapassa pela esquerda.
+- Tiro: pente e recarga (R), inimigos sentem o impacto e se mexem de lado, barra de vida no alvo e câmera sobre o ombro em combate.

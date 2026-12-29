@@ -131,6 +131,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   function hurt(p, dmg, byPlayer = true, from = player.mesh.position) {
     if (p.dead) return;
     fx.hit(p.mesh, from);
+    if (p.hp !== undefined) { p.max ??= p.hp; if (byPlayer) p.stun = 0.3; }
     if (byPlayer) api.marker?.(p.hp !== undefined ? p.hp <= dmg : dmg >= 60);
     if (p.cd !== undefined) p.cd = Math.max(p.cd, 0.6);
     p.hp = (p.hp ?? 60) - dmg;
@@ -203,19 +204,21 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     const w = WEAPONS[s.weapon];
     if (!w) return null;
     const from = player.mesh.position, ray = api.ray?.();
-    if (ray) return { mouse: true, locked: !!pointed(w, from, ray).best?.type };
+    const life = (p) => (p?.hp !== undefined ? Math.max(0, p.hp / (p.max ?? p.hp)) : 1);
+    if (ray) { const t = pointed(w, from, ray).best; return { mouse: true, locked: !!t?.type, life: t?.type ? life(t) : null }; }
     if (player.car) return null;
     const h = player.h, best = pick(w, from, h);
-    if (best) return { x: best.mesh.position.x, y: best.mesh.position.y + 1.3, z: best.mesh.position.z, locked: true };
+    if (best) return { x: best.mesh.position.x, y: best.mesh.position.y + 1.3, z: best.mesh.position.z, locked: true, life: life(best) };
     const x = from.x + Math.sin(h) * 16, z = from.z + Math.cos(h) * 16;
     return { x, y: ground(x, z) + 1.35, z, locked: false };
   }
 
   function shoot() {
     const w = WEAPONS[s.weapon];
-    if (!w || cooldown > 0 || player.car?.kind === 'police') return;
+    if (!w || cooldown > 0 || reloading > 0 || player.car?.kind === 'police') return;
     if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
-    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.(); api.kick?.(Math.min(0.3, 0.04 + w.dmg * 0.0022));
+    if (inMag() <= 0) return reload();
+    mags[s.weapon]--; firedAgo = 0; s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.(); api.kick?.(Math.min(0.3, 0.04 + w.dmg * 0.0022));
     const from = player.mesh.position;
     let h = player.car ? player.car.h : player.h;
     const ray = api.ray?.(), m = ray ? pointed(w, from, ray) : null;
@@ -236,6 +239,14 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (!player.car) aimPose(player.mesh);
   }
 
+  // pente: cada arma tem o seu; R recarrega
+  const MAG = [12, 30, 6, 30, 6, 5, 100], mags = [];
+  let reloading = 0, firedAgo = 99;
+  const inMag = () => (mags[s.weapon] = Math.min(mags[s.weapon] ?? MAG[s.weapon], s.ammo[s.weapon] || 0));
+  function reload() {
+    if (!WEAPONS[s.weapon] || reloading > 0 || inMag() >= Math.min(MAG[s.weapon], s.ammo[s.weapon])) return;
+    reloading = s.weapon === 6 ? 2.6 : s.weapon === 0 ? 1.1 : 1.6; beep(420);
+  }
   function damage(n) {
     if (player.car) n *= 0.4;
     const soak = Math.min(s.armor, n * 0.7);
@@ -259,6 +270,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       if (cd < td - 4) { td = cd; target = c.mesh.position; mate = c; }
     }
     if (td > 60 || (f.busy && d > 16)) return;
+    if (f.stun > 0) { f.stun -= dt; return; }                     // sentiu o tiro
     m.rotation.y = Math.atan2(target.x - m.position.x, target.z - m.position.z);
     const sees = td < 26 && clear(m.position, target);
     if (!sees || td > 16) {
@@ -266,7 +278,15 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       m.position.x += Math.sin(m.rotation.y) * speed * dt; m.position.z += Math.cos(m.rotation.y) * speed * dt;
       collide(m.position, 0.5);
       f.phase = (f.phase || 0) + dt * speed * 2.4; walk(m, f.phase);
-    } else walk(m, 0);
+    } else {
+      // troca de posição de lado para não ficar parado na mira
+      if ((f.shift = (f.shift ?? Math.random() * 2) - dt) <= 0) { f.shift = 0.8 + Math.random() * 1.6; f.side = Math.random() < 0.3 ? 0 : Math.random() < 0.5 ? -1 : 1; }
+      if (f.side) {
+        m.position.x += Math.cos(m.rotation.y) * f.side * 2.2 * dt; m.position.z -= Math.sin(m.rotation.y) * f.side * 2.2 * dt;
+        collide(m.position, 0.5);
+        f.phase = (f.phase || 0) + dt * 5; walk(m, f.phase);
+      } else walk(m, 0);
+    }
     f.cd -= dt;
     if (!sees) return;
     aimPose(m);
@@ -330,7 +350,9 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
 
   function update(dt, pos) {
     fx.update(dt);
-    cooldown -= dt; hurtAgo += dt;
+    cooldown -= dt; hurtAgo += dt; firedAgo += dt;
+    if (reloading > 0 && (reloading -= dt) <= 0) { mags[s.weapon] = Math.min(MAG[s.weapon], s.ammo[s.weapon] || 0); beep(760); }
+    else if (WEAPONS[s.weapon] && s.ammo[s.weapon] > 0 && inMag() === 0) reload();
     if (hurtAgo > 6 && s.hp < 100) s.hp = Math.min(100, s.hp + 6 * dt);
     for (const t of tracers) if (t.l.visible && (t.t -= dt) <= 0) t.l.visible = false;
 
@@ -542,7 +564,9 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       battle = { i, men, gang, done, t: 0, over: 0 };
     },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
-    state: s, foes, crew, update, airShot,
+    state: s, foes, crew, update, airShot, reload,
+    // em combate: a câmera vai para o ombro
+    fighting: () => !!WEAPONS[s.weapon] && (firedAgo < 2.5 || (hurtAgo < 5 && foes.some((f) => !f.dead && f.mesh.position.distanceTo(player.mesh.position) < 35))),
     underFire: () => hurtAgo < 7,
     threats: (at, r) => foes.filter((f) => !f.dead && Math.hypot(f.mesh.position.x - at.x, f.mesh.position.z - at.z) < r),
     blast(x, z, r, dmg) { for (const f of foes) if (!f.dead && Math.hypot(f.mesh.position.x - x, f.mesh.position.z - z) < r) hurt(f, dmg, true, { x, z, y: 0 }); }, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
@@ -560,7 +584,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     bossDead: () => bossDown,
     hud() {
       const w = WEAPONS[s.weapon];
-      return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${s.ammo[s.weapon]}` : 'Desarmado'}<br>${rankName()}${s.crew ? ` · capangas ${s.crew}` : ''}`;
+      return `❤ ${Math.ceil(s.hp)}${s.armor > 0 ? ` 🛡 ${Math.ceil(s.armor)}` : ''}<br>${w ? `${w.name} · ${reloading > 0 ? 'recarregando…' : `${inMag()}/${s.ammo[s.weapon] - inMag()}`}` : 'Desarmado'}<br>${rankName()}${s.crew ? ` · capangas ${s.crew}` : ''}`;
     },
     data: () => ({ ammo: s.ammo, weapon: s.weapon, armor: s.armor, respect: s.respect, owned: [...s.owned], turf: [...s.turf], crew: s.crew, gear: s.gear, focus: s.focus, truce: s.truce }),
     restore(d = {}) {

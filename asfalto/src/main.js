@@ -400,6 +400,7 @@ function save() {
 const keys = {};
 let started = false;
 function press(code) {
+  if (code === 'KeyR' && !player.car && !trip) crime.reload();
   if (trip) {                                      // no voo comercial só dá para trocar a vista ou pular
     if (code === 'KeyV') trip.window = !trip.window;
     if (code === 'KeyE') trip.t = Math.max(trip.t, 0.999);
@@ -1289,6 +1290,9 @@ function updateAim() {
     if (Math.abs(k) > 0.45) player.h -= Math.sign(k) * (Math.abs(k) - 0.45) * 0.07;
   }
   el.classList.toggle('locked', t.locked);
+  const bar = el.querySelector('u');
+  bar.style.display = t.life == null ? 'none' : 'block';
+  if (t.life != null) bar.style.setProperty('--life', `${Math.round(t.life * 100)}%`);
 }
 const cockpit = createCockpit();
 // nos modelos 3D o motorista é um personagem sentado ao volante, visto do banco de trás
@@ -1346,7 +1350,8 @@ function updateCamera(dt) {
     return;
   }
   const bike = c?.kind === 'moto';
-  let dist = plane ? 24 : bike ? 3.3 + Math.abs(c.v) * 0.035 : c ? 7.2 + Math.abs(c.v) * 0.08 : 3.1;
+  const fight = !c && crime.fighting();
+  let dist = plane ? 24 : bike ? 3.3 + Math.abs(c.v) * 0.035 : c ? 7.2 + Math.abs(c.v) * 0.08 : fight ? 2.1 : 3.1;
   // aproxima a câmera quando há parede entre ela e o jogador
   for (let d = 2; !(plane && c.alt > 8) && d < dist; d += 0.5) {
     const x = pos.x - Math.sin(h) * d, z = pos.z - Math.cos(h) * d;
@@ -1354,13 +1359,14 @@ function updateCamera(dt) {
   }
   camPos.set(pos.x - Math.sin(h) * dist, 0, pos.z - Math.cos(h) * dist);
   camPos.y = Math.max(pos.y + (plane ? 7 : bike ? 2.15 : c ? 3.1 : 2.25), ground(camPos.x, camPos.z) + (bike ? 2 : c ? 2.8 : 2.1));
-  if (!c) { camPos.x -= Math.cos(h) * 0.45; camPos.z += Math.sin(h) * 0.45; }       // a pé, câmera por cima do ombro
+  const side = fight ? 0.75 : 0.45;
+  if (!c) { camPos.x -= Math.cos(h) * side; camPos.z += Math.sin(h) * side; }       // a pé, câmera por cima do ombro
   camera.position.lerp(camPos, first ? 1 : 1 - Math.exp(-dt * 6));
   const k = impacts.shake;
   camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k;
   first = false;
   look.set(pos.x, pos.y + (plane ? 2.2 : bike ? 1.3 : c ? 1.5 : 1.55), pos.z);
-  if (!c) { look.x -= Math.cos(h) * 0.45; look.z += Math.sin(h) * 0.45; }
+  if (!c) { look.x -= Math.cos(h) * side; look.z += Math.sin(h) * side; }
   camera.lookAt(look);
 }
 
