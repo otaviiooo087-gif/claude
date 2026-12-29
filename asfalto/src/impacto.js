@@ -170,6 +170,7 @@ export function createImpacts({ scene, player, people, bumps, road, say, crash, 
   return {
     carHits, wallHit, bumpRide, walkerHits, launch, flying, knock, ko, update,
     get shake() { return shake; },
+    kick(n) { shake = Math.max(shake, n); },
     get out() { return koTime > 0; },
     get fallen() { return koTime > 0 || down > 0; },
     reset() { koTime = down = shake = 0; koDone = null; player.mesh.rotation.x = 0; },

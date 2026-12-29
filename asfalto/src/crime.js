@@ -126,6 +126,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   function hurt(p, dmg, byPlayer = true, from = player.mesh.position) {
     if (p.dead) return;
     fx.hit(p.mesh, from);
+    if (byPlayer) api.marker?.(p.hp !== undefined ? p.hp <= dmg : dmg >= 60);
     if (p.cd !== undefined) p.cd = Math.max(p.cd, 0.6);
     p.hp = (p.hp ?? 60) - dmg;
     if (byPlayer && !p.type) api.addWanted(api.wanted() ? 0 : 1);
@@ -209,7 +210,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     const w = WEAPONS[s.weapon];
     if (!w || cooldown > 0 || player.car?.kind === 'police') return;
     if (s.ammo[s.weapon] <= 0) { say('Sem munição: vá à armaria', 1); cooldown = 0.6; return; }
-    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.();
+    s.ammo[s.weapon]--; cooldown = w.rate; shotSound(s.weapon); api.shot?.(); api.kick?.(Math.min(0.3, 0.04 + w.dmg * 0.0022));
     const from = player.mesh.position;
     let h = player.car ? player.car.h : player.h;
     const ray = api.ray?.(), m = ray ? pointed(w, from, ray) : null;
@@ -233,7 +234,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
   function damage(n) {
     if (player.car) n *= 0.4;
     const soak = Math.min(s.armor, n * 0.7);
-    s.armor -= soak; s.hp -= n - soak; hurtAgo = 0;
+    s.armor -= soak; s.hp -= n - soak; hurtAgo = 0; api.kick?.(Math.min(0.4, 0.08 + n / 90));
     const veil = document.getElementById('hurt');
     veil.style.transition = 'none'; veil.style.opacity = Math.min(1, 0.35 + n / 14); void veil.offsetWidth; veil.style.transition = 'opacity .7s'; veil.style.opacity = 0;
     if (s.hp > 0) return;

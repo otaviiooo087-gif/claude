@@ -196,7 +196,7 @@ const hand = viewmodel(camera);
 const crime = createCrime({
   scene, player, people, say, beep, shotSound, closeMenu: () => closeMenu(),
   api: {
-    money: () => money, pay: (n) => (money += n), wanted: () => wanted, addWanted: (n) => n && addWanted(n),
+    kick: (n) => impacts.kick(n), marker: (kill) => hitMarker(kill), money: () => money, pay: (n) => (money += n), wanted: () => wanted, addWanted: (n) => n && addWanted(n),
     save: () => save(), die: () => knockout(), shot: () => hand.kick(),
     dirtyMoney: () => city.state.dirty,
     patrols: () => cops,
@@ -206,6 +206,17 @@ const crime = createCrime({
   },
 });
 
+// marca de acerto: um X rápido no ponto do mouse (vermelho quando derruba)
+const aimMark = document.createElement('div');
+aimMark.textContent = '✕';
+aimMark.style.cssText = 'position:fixed;z-index:3;pointer-events:none;font:900 26px system-ui;transform:translate(-50%,-50%);opacity:0;text-shadow:0 0 4px #000';
+document.body.append(aimMark);
+const lastPointer = { x: innerWidth / 2, y: innerHeight * 0.45 };
+addEventListener('pointermove', (e) => { lastPointer.x = e.clientX; lastPointer.y = e.clientY; });
+function hitMarker(kill) {
+  Object.assign(aimMark.style, { left: `${lastPointer.x}px`, top: `${lastPointer.y}px`, color: kill ? '#ff4136' : '#fff' });
+  aimMark.animate([{ opacity: 1, scale: 1.6 }, { opacity: 0, scale: 1 }], { duration: kill ? 450 : 220, easing: 'ease-out' });
+}
 const impacts = createImpacts({
   scene, player, people, bumps, road: ROAD, say, crash: crashSound, thud: thudSound,
   hurt: (n) => crime.damage(n), addWanted: (n) => addWanted(n), wanted: () => wanted,
