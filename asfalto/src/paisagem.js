@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roads, solids } from './world.js';
 import { batch, block, sign } from './imoveis.js';
 import { AIRPORTS } from './alem.js';
+import { TOWNS } from './cidades.js';
 
 export function buildScenery(scene) {
   let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -40,6 +41,41 @@ export function buildScenery(scene) {
     for (let i = 0; i < parts; i++) plant(crown, scatter(Math.ceil(n / parts), x0 + ((x1 - x0) * i) / parts, x0 + ((x1 - x0) * (i + 1)) / parts, z0, z1, 4));
   }
   for (const [n, x0, x1, z0, z1, gap] of [[45, 690, 1650, -58, -50, 2], [45, 1650, 2620, -58, -50, 2], [45, 690, 1650, -31, -22, 2], [45, 1650, 2620, -31, -22, 2], [60, 5200, 5440, 74, 112, 3], [50, -330, 180, 122, 140, 2], [40, 4480, 4800, -45, -28, 2]]) plant(palm, scatter(n, x0, x1, z0, z1, gap));
+  // ---------- rodovia duplicada: acostamentos, canteiro central com grama e muretas, retornos ----------
+  const road = batch(), town = (x) => TOWNS.some((t) => x > t.x0 - 16 && x < t.x1 + 16);
+  for (let x = 200; x < 2900; x += 20) for (const s of [-1, 1]) if (!town(x + 10)) { road.box(x + 10, 0.05, -40 + s * 8.6, 20, 0.03, 3.2, '#54575c'); road.box(x + 10, 0.08, -40 + s * 7.1, 20, 0.02, 0.18, '#f4f4ee'); }
+  for (let x = 460; x < 2620; x += 70) {
+    if (town(x) || town(x + 56)) continue;                                               // o vão de 14 m é o retorno
+    road.box(x + 28, 0.16, -40, 56, 0.2, 1.3, '#cfcac0'); road.box(x + 28, 0.29, -40, 55.4, 0.08, 0.9, '#5d8f3c');
+    block(x, -40.55, x + 56, -39.45);
+    for (let k = 8; k < 56; k += 20) { road.box(x + k, 3.6, -40, 0.16, 6.6, 0.16, '#8d969d'); road.box(x + k, 6.9, -40, 0.14, 0.14, 3.4, '#8d969d'); for (const s of [-1, 1]) road.box(x + k, 6.8, -40 + s * 1.8, 0.5, 0.16, 0.7, '#fff3c4'); }
+  }
+  scene.add(road.into(new THREE.Group()));
+  // ---------- postos de combustível ----------
+  const stations = [], pumps = batch();
+  const BRANDS = [['POSTO ESTRADÃO', '#c8102e'], ['POSTO BEIRA-RIO', '#0b5fa5'], ['POSTO SERRA VERDE', '#1b7f3b'], ['POSTO BANDEIRANTE', '#e07b1a'], ['POSTO BOA VIAGEM', '#5b2a86']];
+  for (let x = 560; x < 2600 && stations.length < 5; x += 30) {
+    if (town(x) || town(x - 18) || town(x + 18) || (stations.length && x - stations.at(-1).x < 360)) continue;
+    const z = -16;
+    if (!free(x, z + 2, 15)) continue;
+    const [name, color] = BRANDS[stations.length];
+    pumps.box(x, 0.08, z, 30, 0.1, 17, '#8f9296');                                        // pátio
+    for (const [dx, dz] of [[-7, -3], [7, -3], [-7, 3], [7, 3]]) { pumps.box(x + dx, 2.5, z + dz, 0.45, 5, 0.45, '#e6e6e2'); block(x + dx - 0.25, z + dz - 0.25, x + dx + 0.25, z + dz + 0.25); }
+    pumps.box(x, 5.2, z, 18, 0.5, 10, '#f4f4f0'); pumps.box(x, 5.2, z - 5.02, 18.1, 0.55, 0.1, color); pumps.box(x, 5.2, z + 5.02, 18.1, 0.55, 0.1, color);
+    for (const dx of [-3.5, 3.5]) {                                                      // bombas
+      pumps.box(x + dx, 0.2, z, 3, 0.25, 1.1, '#c9c5bb'); pumps.box(x + dx, 1.15, z, 0.9, 1.7, 0.6, color); pumps.box(x + dx, 1.55, z - 0.32, 0.6, 0.45, 0.04, '#10151a');
+      for (const k of [-0.55, 0.55]) pumps.box(x + dx + k, 1.1, z, 0.1, 0.7, 0.16, '#222222');
+      block(x + dx - 1.5, z - 0.55, x + dx + 1.5, z + 0.55);
+    }
+    pumps.box(x, 1.8, z + 11, 16, 3.6, 5, '#efe9dc'); pumps.box(x, 3.75, z + 11, 16.6, 0.35, 5.6, color); block(x - 8, z + 8.5, x + 8, z + 13.5);   // conveniência
+    pumps.box(x - 2, 1.5, z + 8.45, 8, 2.4, 0.08, '#7fb4cf'); for (let k = -6; k <= 2; k += 2) pumps.box(x + k, 1.5, z + 8.4, 0.12, 2.4, 0.06, '#d5d8db'); pumps.box(x + 5, 1.3, z + 8.45, 1.4, 2.4, 0.08, '#39424a');
+    pumps.box(x + 13.5, 3.5, z - 6, 0.5, 7, 0.5, '#5c636b'); block(x + 13.2, z - 6.3, x + 13.8, z - 5.7);
+    const totem = sign(name, 'Gasolina 5,89 · Etanol 3,99'); totem.scale.set(6, 2.4, 1); totem.position.set(x + 13.5, 7.6, z - 6); scene.add(totem);
+    const shop = sign('CONVENIÊNCIA', 'aberto 24 h'); shop.scale.set(5, 1.4, 1); shop.position.set(x, 4.6, z + 8.2); scene.add(shop);
+    stations.push({ x, z, name });
+  }
+  scene.add(pumps.into(new THREE.Group()));
+
   // ---------- lavouras e outdoors na beira da estrada ----------
   const b = batch();
   for (let x = 760; x < 2560; x += 120) {
@@ -119,7 +155,7 @@ export function buildScenery(scene) {
   birds.frustumCulled = false; scene.add(birds);
   let t = 0;
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
-  return (dt) => {
+  const update = (dt) => {
     t += dt;
     flocks.forEach(([cx, cz], f) => {
       for (let i = 0; i < 9; i++) {
@@ -130,4 +166,5 @@ export function buildScenery(scene) {
     });
     birds.instanceMatrix.needsUpdate = true;
   };
+  return { update, stations };
 }

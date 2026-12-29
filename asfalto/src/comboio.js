@@ -1,3 +1,4 @@
+import { collideCar } from './actors.js';
 // Escolta da Família: o carro do chefe no meio, batedor na frente, motos dos lados, carros atrás e jatos no ar.
 import * as THREE from 'three';
 import { Vehicle, makePerson, walk } from './actors.js';
@@ -21,7 +22,8 @@ export function createConvoy({ scene, player, api }) {
   const wanted = () => (on ? SLOTS.filter((s) => api.rank() >= s.min) : []);
   const dismiss = () => { for (const g of guards.splice(0)) scene.remove(g); };
   const clear = () => { for (const c of [...cars, ...motos]) scene.remove(c.mesh); cars.length = motos.length = 0; slots.clear(); dismiss(); trail.length = 0; meet = null; };
-  function unit(x, z, h, kind, style = 'suv') {
+  let units = 0;
+  function unit(x, z, h, kind, style = ['andino', 'colosso', 'brasao'][units++ % 3]) {
     const c = new Vehicle(scene, kind, x, z, h, '#0b0c0e', style);
     if (c.rider) c.rider.visible = true;
     c.mesh.rotation.y = h; (kind === 'moto' ? motos : cars).push(c);
@@ -51,6 +53,7 @@ export function createConvoy({ scene, player, api }) {
       const ease = 1 - Math.exp(-dt * (s.side ? 7 : 4));
       c.pos.x += Math.sin(lead.h) * lead.v * dt; c.pos.z += Math.cos(lead.h) * lead.v * dt;   // anda junto, sem ficar para trás
       c.pos.x += dx * ease; c.pos.z += dz * ease; c.v = lead.v;
+      collideCar(c.pos, c.h);                                                       // não atravessa parede
       const face = gap > 2.5 ? Math.atan2(dx, dz) : lead.h;
       let turn = face - c.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       c.h += turn * Math.min(1, dt * 6);

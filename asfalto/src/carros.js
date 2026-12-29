@@ -69,7 +69,24 @@ export const MODELS = {
 MODELS.conceito = { axles: [-1.4, 1.4], floor: 0.3,
   body: [[-2.1, 0.46, 0.9], [-1, 0.52, 1.0], [1, 0.5, 1.0], [2.1, 0.4, 0.9]],
   cab: [[-1.3, 0.55], [-0.6, 1.1], [0.2, 1.14], [1.0, 0.5]], roof: [-0.6, 0.2], pillars: [] };
-export const STYLE_NAMES = ['popular', 'quadrado', 'sedan', 'picapinha', 'hatch', 'besouro', 'suv', 'perua', 'pickup'];
+// SUVs grandes: Brasão (utilitário), Andino 4x4 e Colosso (o maior, de chefe)
+MODELS.brasao = { axles: [-1.5, 1.5], floor: 0.5,
+  body: [[-2.4, 0.95, 0.94], [-2.3, 1.2, 1.04], [-1.2, 1.24, 1.08], [0.6, 1.22, 1.08], [1.4, 1.14, 1.06], [2.2, 1.04, 1.0], [2.38, 0.74, 0.9]],
+  cab: [[-2.34, 1.22], [-2.16, 1.98], [-0.8, 2.06], [0.3, 1.98], [1.15, 1.2]], roof: [-2.16, 0.35], pillars: [-0.3, -1.4] };
+MODELS.andino = { axles: [-1.52, 1.52], floor: 0.52,
+  body: [[-2.45, 1.0, 0.95], [-2.3, 1.28, 1.05], [-1.3, 1.34, 1.11], [0.2, 1.24, 1.08], [1.4, 1.22, 1.08], [2.15, 1.12, 1.04], [2.45, 0.8, 0.9]],
+  cab: [[-2.36, 1.32], [-2.0, 1.98], [-0.6, 2.08], [0.35, 1.98], [1.2, 1.22]], roof: [-2.0, 0.4], pillars: [-0.2, -1.35] };
+MODELS.colosso = { axles: [-1.85, 1.75], floor: 0.55,
+  body: [[-2.85, 1.05, 1.02], [-2.78, 1.4, 1.11], [-1.5, 1.44, 1.14], [1.0, 1.42, 1.14], [1.8, 1.36, 1.13], [2.6, 1.3, 1.09], [2.72, 0.82, 1.02]],
+  cab: [[-2.8, 1.42], [-2.72, 2.3], [-0.9, 2.34], [0.65, 2.28], [1.3, 1.41]], roof: [-2.72, 0.7], pillars: [-0.3, -1.6] };
+// populares do dia a dia
+MODELS.pingo = { axles: [-1.1, 1.18], floor: 0.34,
+  body: [[-1.62, 0.9, 0.8], [-1.52, 1.1, 0.9], [-0.9, 1.1, 0.94], [0.7, 1.06, 0.94], [1.35, 0.95, 0.91], [1.72, 0.8, 0.84], [1.84, 0.6, 0.74]],
+  cab: [[-1.6, 1.1], [-1.42, 1.72], [-0.45, 1.82], [0.15, 1.74], [0.95, 1.05]], roof: [-1.42, 0.2], pillars: [-0.25, -1.15] };
+MODELS.pratico = { axles: [-1.42, 1.38], floor: 0.34,
+  body: [[-2.3, 0.9, 0.82], [-2.18, 1.14, 0.95], [-1.4, 1.14, 0.99], [0, 1.06, 0.99], [0.95, 1.02, 0.98], [1.6, 0.92, 0.95], [2.0, 0.78, 0.88], [2.15, 0.6, 0.78]],
+  cab: [[-1.55, 1.12], [-0.95, 1.6], [-0.4, 1.7], [0.15, 1.64], [1.05, 1.02]], roof: [-0.95, 0.2], pillars: [-0.3] };
+export const STYLE_NAMES = ['popular', 'quadrado', 'pingo', 'sedan', 'pratico', 'picapinha', 'hatch', 'popular', 'besouro', 'suv', 'perua', 'pingo', 'pickup', 'pratico'];
 const R = 0.37, ARCH = 0.45;
 
 function at(table, z, k) {
@@ -240,6 +257,18 @@ export function buildCar(g, kind, style, color) {
     for (const s of [-1, 1]) add(g, rbox(0.02, 0.035, king ? 5.6 : 4.6, 0.008), trim, s * (king ? 1.095 : 1.075), 0.93, 0);
     add(g, rbox(1.7, 0.02, 1.5, 0.008), king ? trim : paint('#b9bec4'), 0, king ? 1.192 : 1.172, king ? 2.35 : 1.95);
     if (king) for (const s of [-1, 1]) add(g, rbox(0.03, 0.22, 0.03, 0.008), trim, s * 0.95, 1.28, front - 0.25);
+  }
+  if (name === 'brasao' || name === 'andino' || name === 'colosso') {               // SUV: estribos, rack e grade própria
+    const top = at(m.cab, -0.8, 1), wide = wAt(0);
+    for (const s of [-1, 1]) { add(g, rbox(0.24, 0.07, m.axles[1] - m.axles[0] - 0.8, 0.02), black(), s * (wide + 0.03), m.floor - 0.03, 0); add(g, rbox(0.06, 0.06, 2.4, 0.02), chrome(), s * 0.78, top + 0.08, -0.85); }
+    if (name === 'colosso') {
+      add(g, rbox(1.15, 0.62, 0.07, 0.03), chrome(), 0, 0.98, front + 0.01);
+      for (let k = -3; k <= 3; k++) add(g, rbox(1.05, 0.035, 0.03, 0.006), black(), 0, 0.98 + k * 0.08, front + 0.055);
+      for (const s of [-1, 1]) { add(g, rbox(0.1, 0.5, 0.06, 0.03), lamp('#f4f1dc', 0.4), s * 0.82, 0.98, front + 0.02); add(g, rbox(0.02, 0.05, 4.8, 0.008), chrome(), s * (wide + 0.005), 0.78, 0); add(g, rbox(0.09, 0.9, 0.05, 0.02), lamp('#b3101a', 0.4), s * 0.98, 1.5, rear - 0.02); }
+    } else if (name === 'andino') {
+      for (let k = -1; k <= 1; k++) add(g, rbox(0.95, 0.04, 0.03, 0.006), chrome(), 0, 0.86 + k * 0.09, front + 0.03);
+      add(g, rbox(1.3, 0.16, 0.08, 0.05), chrome(), 0, 0.42, front + 0.03);
+    } else add(g, rbox(1.5, 0.14, 0.09, 0.04), black(), 0, 0.96, front + 0.01);
   }
   if (name === 'serrano') {                                                         // bagageiro e estribos
     for (const s of [-1, 1]) { add(g, rbox(0.06, 0.06, 2.6, 0.02), black(), s * 0.8, 2.17, -0.9); add(g, rbox(0.24, 0.07, 1.9, 0.02), black(), s * 1.13, 0.46, 0); }

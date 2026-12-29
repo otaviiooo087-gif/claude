@@ -185,13 +185,26 @@ export class Vehicle {
       if (pier) this.pos.x = PIER.x + Math.sign(x - PIER.x || 1) * (PIER.half + 1.12);
       else this.pos.x = x;
       this.pos.z = z;
-    } else hit = collide(this.pos, s.r);
+    } else hit = this.kind === 'moto' || this.kind === 'bus' ? collide(this.pos, s.r) : collideCar(this.pos, this.h);
     const impact = hit ? Math.abs(this.v) : 0;
     if (hit) this.v *= 0.9 - Math.min(0.9, Math.abs(this.v) / 30);
     return impact;
   }
 }
 
+// carro é comprido: confere o nariz, o meio e a traseira, senão o para-choque entra na parede
+const probe = new THREE.Vector3();
+export function collideCar(p, h, r = 1.05) {
+  const fx = Math.sin(h), fz = Math.cos(h);
+  let hit = false;
+  for (const k of [1.45, -1.45, 0]) {
+    probe.set(p.x + fx * k, p.y, p.z + fz * k);
+    const x = probe.x, z = probe.z;
+    if (collide(probe, r)) hit = true;
+    p.x += probe.x - x; p.z += probe.z - z;
+  }
+  return hit;
+}
 // Empurra um círculo para fora das construções.
 export function collide(p, r) {
   let hit = false;

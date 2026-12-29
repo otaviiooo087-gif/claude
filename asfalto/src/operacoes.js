@@ -1,5 +1,5 @@
 // Central de operações: o chefe delega os serviços pequenos aos capangas e manda comboios armados tomar áreas (fictício).
-import { Vehicle } from './actors.js';
+import { Vehicle, collideCar } from './actors.js';
 import { TURFS, HQS } from './crime.js';
 
 const JOBS = [
@@ -52,7 +52,7 @@ export function createOps({ scene, player, say, showMenu, closeMenu, crime, api 
     if (route.length < 2) route.unshift({ x: t.x - 90, z: t.z });
     const [a, b] = route, h = Math.atan2(b.x - a.x, b.z - a.z);
     const cars = Array.from({ length: n }, (_, c) => {
-      const v = new Vehicle(scene, 'car', a.x - Math.sin(h) * c * 8, a.z - Math.cos(h) * c * 8, h, '#0b0c0e', c % 2 ? 'serrano' : 'suv');
+      const v = new Vehicle(scene, 'car', a.x - Math.sin(h) * c * 8, a.z - Math.cos(h) * c * 8, h, '#0b0c0e', c % 2 ? 'brasao' : 'andino');
       if (v.rider) v.rider.visible = true;
       v.i = 1; return v;
     });
@@ -77,7 +77,7 @@ export function createOps({ scene, player, say, showMenu, closeMenu, crime, api 
       c.h += turn * Math.min(1, dt * 5);
       c.v = Math.min(c.v + 12 * dt, last ? 4 + gap : 24);
       const step = Math.min(gap, c.v * dt);
-      c.pos.x += (dx / gap) * step; c.pos.z += (dz / gap) * step; c.mesh.rotation.y = c.h;
+      c.pos.x += (dx / gap) * step; c.pos.z += (dz / gap) * step; collideCar(c.pos, c.h); c.mesh.rotation.y = c.h;
     });
     return arrived;
   }

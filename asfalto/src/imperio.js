@@ -23,6 +23,9 @@ export const FLEET = [
   { name: 'Imperial do Chefe de Estado', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
   { name: 'Soberano, a limusine do Chefe de País', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
   { name: 'Falcão GT, o esportivo do chefe', rank: 3, price: 200000, kind: 'car', style: 'conceito', color: '#8a0f1a' },
+  { name: 'Brasão preto 4x4', rank: 2, price: 45000, kind: 'car', style: 'brasao', color: '#0b0c0e' },
+  { name: 'Andino SW 4x4 preto', rank: 3, price: 90000, kind: 'car', style: 'andino', color: '#0b0c0e' },
+  { name: 'Colosso, o SUV do Don', rank: 4, price: 180000, kind: 'car', style: 'colosso', color: '#08090a' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
 // o que cada patente entrega de graça (índices de FLEET)

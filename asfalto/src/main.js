@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld, nodes, roads, solids, rnd, ROAD, RIO_X, RIO_Z, SP_X, SP_Z, RIO_NAMES, SP_NAMES } from './world.js';
-import { Vehicle, makePerson, walk, collide } from './actors.js';
+import { Vehicle, makePerson, walk, collide, collideCar } from './actors.js';
 import { makeSky, SUN_DIR, DUSK_DIR } from './sky.js';
 import { initAudio, updateAudio, toggleMute, beep, shotSound, crashSound, thudSound } from './audio.js';
 import { spots, bumps } from './street.js';
@@ -531,6 +531,7 @@ function driveChauffeur(dt) {
   c.v += THREE.MathUtils.clamp(want - c.v, -30 * dt, 9 * dt);
   const step = Math.min(gap, c.v * dt);
   c.pos.x += (dx / gap) * step; c.pos.z += (dz / gap) * step;
+  collideCar(c.pos, c.h);
   c.mesh.rotation.y = c.h; player.mesh.position.copy(c.pos); player.h = c.h;
 }
 // carros esperando nos aeroportos e nas outras cidades
@@ -559,6 +560,18 @@ const ops = createOps({
   },
 });
 const scenery = buildScenery(scene);
+function gasMenu() {
+  const c = player.car, p = c ? c.pos : player.mesh.position;
+  const at = scenery.stations.find((s) => Math.hypot(p.x - s.x, p.z - s.z) < 11);
+  if (!at || (c && Math.abs(c.v) > 2) || (!c && nearest())) return null;                   // perto de um carro, E entra nele
+  const buy = (price, text, apply) => () => { if (money < price) return say('Dinheiro insuficiente', 1.5); money -= price; apply(); closeMenu(); say(text, 2.5); save(); };
+  return [at.name, [
+    ['Lanche e café — R$ 30 (vida cheia)', buy(30, 'Pão de queijo e café: renovado!', () => (crime.state.hp = 100))],
+    ...(c ? [['Lavar e consertar o veículo — R$ 250', buy(250, 'Tá novo de novo', () => (c.damage = 0))]] : []),
+    ['Comprar colete — R$ 900', buy(900, 'Colete no corpo', () => (crime.state.armor = 100))],
+    ...(c ? [['Descer do veículo', () => { closeMenu(); enterExit(); }]] : []),
+  ]];
+}
 let atHouse = false;
 function updateHouse(pos) {                                     // chegando em casa, a escolta já está no pátio
   const d = Math.hypot(pos.x - HOUSE[0], pos.z - HOUSE[1]);
@@ -759,7 +772,7 @@ function stationMenu() {
       money -= wanted * 800; wanted = 0; closeMenu(); say('Ficha limpa', 2); save();
     }]] : [])]];
 }
-const placeMenu = () => (player.car ? null : stationMenu() || caymanMenu() || summit.menu() || family.menu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
+const placeMenu = () => (player.car ? gasMenu() : stationMenu() || caymanMenu() || gasMenu() || summit.menu() || family.menu() || homes.menu() || romance.menu() || city.menu() || crime.menu() || airportMenu() || shopMenu());
 const romance = createRomance({
   scene, player, say, beep, showMenu, closeMenu,
   api: { money: () => money, pay: (n) => (money += n), save: () => save(), heal: () => (crime.state.hp = 100) },
@@ -1200,7 +1213,7 @@ function updateCamera(dt) {
   if (plane) { c.mesh.userData.inside.visible = inside; c.mesh.userData.visor.visible = !inside; }
   setGlass(inside && !!c?.me);
   hand.update(dt, inside && !c ? crime.state.weapon : -1);
-  cockpit.update(dt, inside && c?.me ? c : null, homes.clock());
+  cockpit.update(dt, inside && c && (c.me || c.kind === 'moto') ? c : null, homes.clock());
   const near = inside ? 0.05 : 0.5;
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   if (inside) {
@@ -1454,7 +1467,7 @@ function frame(now) {
     moneyToast();
     updateStreet(pos);
     convoy.update(dt, pos);
-    family.update(dt); updateHouse(pos); summit.update(dt, pos); ops.update(dt); scenery(dt);
+    family.update(dt); updateHouse(pos); summit.update(dt, pos); ops.update(dt); scenery.update(dt);
     heli.update(dt, player.car === heli); favela.update(dt);
     if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
       const got = empire.promote(crime.rank());
@@ -1502,5 +1515,5 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
 requestAnimationFrame(frame);
 
-window.__game = { ops, summit, ladderMenu, heli, callHeli, heliMenu, family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
+window.__game = { Vehicle, scene, stations: scenery.stations, ops, summit, ladderMenu, heli, callHeli, heliMenu, family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };
 $('start').classList.add('ready');   // tudo montado: libera os botões
