@@ -84,3 +84,9 @@ De Chefe de Rua a Chefe da ONU (título de jogo), com níveis sem fim. Celular �
 De Chefe de Município para cima, "Convocar reunião de chefes": seis chefes na Casa da Família, segurança no perímetro,
 conversa com o jeito de cada região e decisão na mesa. Pode haver ataque rival no meio.
 Tesoureiro da Famiglia lava o dinheiro sujo pelo celular.
+
+## Operações e paisagem
+Menu dos capangas e celular: "Delegar serviço" (voltam com dinheiro sujo e respeito, ou falham) e "Mandar comboio armado"
+(Chefe de Município para cima) para tomar uma área. De Chefe de Estado para cima o quadro só mostra serviços grandes.
+Paisagem: matas, coqueiros, lavouras, outdoors, pássaros, mobiliário de calçada, morros ao longe; aeroportos com
+torre, hangares, luzes de pista e carrinhos de bagagem.

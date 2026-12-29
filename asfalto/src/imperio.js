@@ -201,7 +201,8 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     board() {
       if (s.family !== 'sim') return invite();
       if (job) return say(`Você já está no serviço: ${job.data.title}`, 2);
-      const r = api.rank(), list = JOBS.filter((j) => j.min <= r && (!j.air || s.jet)).reverse().slice(0, 12);
+      // do Chefe de Estado para cima, o chefe só pega serviço grande: o resto vai para os capangas
+      const r = api.rank(), list = JOBS.filter((j) => j.min <= r && (r < 4 || j.min >= 3) && (!j.air || s.jet)).reverse().slice(0, 12);
       showMenu(['Serviços da Montenegro', list.map((j) => [`${j.title} — R$ ${j.dirty} sujo`, () => { job = { data: j, i: 0 }; closeMenu(); step(); }])]);
     },
     get route() { return route; },

@@ -60,7 +60,7 @@ const RIVAL_NAMES = ['Os Corvos', 'O Sindicato', 'Os Ferraz', 'Os Vidal'];
 
 export function createCrime({ scene, player, people, camera, api, say, beep, shotSound, closeMenu }) {
   const s = { hp: 100, armor: 0, ammo: {}, weapon: -1, respect: 0, owned: new Set(), turf: new Set(), crew: 0, gear: 0, focus: -1, truce: -1 };
-  let raid = null, raidTimer = 150;
+  let raid = null, raidTimer = 150, battle = null;
   const foes = [], crew = [];
   let order = 'proteger', post = null;
   let cooldown = 0, hurtAgo = 99, income = 0, activeTurf = -1, boss = null, bossDown = false;
@@ -252,7 +252,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       const cd = c.mesh.position.distanceTo(m.position);
       if (cd < td - 4) { td = cd; target = c.mesh.position; mate = c; }
     }
-    if (td > 60) return;
+    if (td > 60 || (f.busy && d > 16)) return;
     m.rotation.y = Math.atan2(target.x - m.position.x, target.z - m.position.z);
     const sees = td < 26 && clear(m.position, target);
     if (!sees || td > 16) {
@@ -312,7 +312,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
 
   const remove = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
   function despawn() {
-    for (let i = foes.length - 1; i >= 0; i--) if (foes[i] !== boss) remove(foes, i);
+    for (let i = foes.length - 1; i >= 0; i--) if (foes[i] !== boss && !foes[i].busy) remove(foes, i);
     activeTurf = -1;
   }
 
@@ -342,7 +342,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     // territórios
     TURFS.forEach((t, i) => {
       const d = Math.hypot(pos.x - t.x, pos.z - t.z);
-      if (!s.turf.has(i) && activeTurf < 0 && d < t.r && rank() >= (t.rank || 0)) {
+      if (!s.turf.has(i) && activeTurf < 0 && battle?.i !== i && d < t.r && rank() >= (t.rank || 0)) {
         activeTurf = i; say(`Área rival: ${t.name}`, 2);
         for (let k = 0; k < t.men; k++) {
           const a = (k / t.men) * Math.PI * 2;
@@ -373,12 +373,47 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     }
 
     updateRaid(dt, pos);
+    updateBattle(dt);
     income += dt;
     if (income >= INCOME_EVERY) {
       income = 0;
       const total = earnings();
       if (total) { api.pay(total); say(`Faturamento: +R$ ${total}`, 2); }
     }
+  }
+
+  function updateBattle(dt) {
+    if (!battle) return;
+    const g = GEAR[s.gear], alive = (list) => list.filter((a) => !a.dead && a.hp > 0);
+    const men = alive(battle.men), gang = alive(battle.gang).filter((a) => foes.includes(a));
+    for (const a of [...men, ...gang]) if (a.dead) walk(a.mesh, 0);
+    if (battle.over) {
+      if ((battle.over += dt) > 12) {
+        for (const a of battle.men) scene.remove(a.mesh);
+        for (const a of battle.gang) { const k = foes.indexOf(a); if (k >= 0) remove(foes, k); }
+        battle = null;
+      }
+      return;
+    }
+    if (!men.length || !gang.length) {
+      const won = !gang.length;
+      battle.over = 0.01;
+      if (won && !s.turf.has(battle.i)) { s.turf.add(battle.i); gain(250); }
+      battle.done(won);
+      return;
+    }
+    const fire = (from, list, chance, dmg, cd, gun) => {
+      if ((from.cd -= dt) > 0) return;
+      const to = list[Math.floor(Math.random() * list.length)];
+      from.cd = cd * (0.7 + Math.random() * 0.8);
+      from.mesh.rotation.y = Math.atan2(to.mesh.position.x - from.mesh.position.x, to.mesh.position.z - from.mesh.position.z);
+      aimPose(from.mesh);
+      if (from.mesh.position.distanceTo(player.mesh.position) < 80) shotSound(gun, 0.2);
+      tracer(from.mesh.position, to.mesh.position.x, to.mesh.position.z);
+      if (Math.random() < chance) hurt(to, dmg, false, from.mesh.position);
+    };
+    for (const a of men) fire(a, gang, 0.45 + s.gear * 0.08, g.dmg, g.cd + 0.4, g.gun);
+    for (const a of gang) fire(a, men, 0.3, 18, 1.6, 0);
   }
 
   // ---------- famílias rivais atacam as suas áreas ----------
@@ -464,6 +499,20 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     peace(seconds) { raid = null; raidTimer = seconds; },
     // troca as armas de todos os capangas
     upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); },
+    // um homem não volta do serviço
+    lose() { const c = crew.find((q) => !q.dead); if (!c) return; scene.remove(c.mesh); crew.splice(crew.indexOf(c), 1); s.crew = Math.max(0, s.crew - 1); },
+    // comboio armado: homens descem dos carros e trocam tiro com quem segura a área
+    assault(i, spots, done) {
+      const t = TURFS[i], g = GEAR[s.gear];
+      const men = spots.flatMap((p) => [-1, 0, 1].map((k) => {
+        const a = actor(p.x + k * 2.4, p.z - 3, '#14161b', 'crew', 120); giveGun(a.mesh, g.gun); return a;
+      }));
+      const gang = Array.from({ length: t.men + 2 }, (_, k) => {
+        const a = (k / (t.men + 2)) * Math.PI * 2;
+        const f = actor(t.x + Math.cos(a) * t.r * 0.45, t.z - 6 + Math.sin(a) * 8, t.gang, 'foe', 70); f.busy = true; foes.push(f); return f;
+      });
+      battle = { i, men, gang, done, t: 0, over: 0 };
+    },
     reinforce() { const max = RANKS[rank()].crew; while (s.crew < max) { s.crew++; hire(); } return s.crew; },
     state: s, foes, crew, update, shoot, aim, damage, hurt, menu, gain, rank, level, rankName, power, earnings, holds, turfIncome,
     switchWeapon() {
