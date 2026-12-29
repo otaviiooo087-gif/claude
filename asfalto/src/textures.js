@@ -20,6 +20,12 @@ import concreteC from '../assets/tex/concrete_c.jpg';
 import concreteN from '../assets/tex/concrete_n.jpg';
 import rockC from '../assets/tex/rock_c.jpg';
 import rockN from '../assets/tex/rock_n.jpg';
+import grassC from '../assets/tex/grass_c.jpg';
+import grassN from '../assets/tex/grass_n.jpg';
+import roofC from '../assets/tex/roof_c.jpg';
+import roofN from '../assets/tex/roof_n.jpg';
+import zincC from '../assets/tex/zinc_c.jpg';
+import zincN from '../assets/tex/zinc_n.jpg';
 
 const photo = (c, n, r) => ({ map: image(c, 'jpeg', true), normalMap: image(n, 'jpeg'), roughnessMap: r ? image(r, 'jpeg') : null });
 
@@ -76,17 +82,6 @@ const paint = (s, f, srgb) => canvas(s, (g) => {
   g.putImageData(img, 0, 0);
 }, srgb);
 const gray = (v) => [v, v, v];
-
-// grão mineral para a grama
-function grain(s, { light, mottle, speck, bump, rough, strength, wobble = 0 }) {
-  const big = fbm(s, 5), fine = Float32Array.from({ length: s * s }, r);
-  const height = paint(s, (i) => gray(255 * (big[i] * bump + fine[i] * (1 - bump))), false);
-  return {
-    map: paint(s, (i) => gray(light - mottle * (big[i] - 0.5) - speck * (fine[i] - 0.5)), true),
-    normalMap: normals(height, strength),
-    roughnessMap: wobble ? paint(s, (i) => gray(255 * (rough - wobble * (1 - big[i]))), false) : null,
-  };
-}
 
 // pedra portuguesa de Ipanema: pedrinhas irregulares, desenho geométrico preto e branco
 function mosaic(s) {
@@ -193,7 +188,9 @@ export function makeMaterials() {
     concrete: m(std(photo(concreteC, concreteN), 0.88), 3),
     rock: m(std(photo(rockC, rockN), 0.95, 0, { color: new THREE.Color().setScalar(1.7) }), 28),
     sand: m(std(photo(sandC, sandN, sandR), 1, 0, { color: new THREE.Color(2, 2.15, 2.4), normalScale: new THREE.Vector2(0.55, 0.55) }), 3),
-    grass: m(std(grain(512, { light: 190, mottle: 70, speck: 90, bump: 0.4, strength: 3 }), 1), 8),
+    grass: m(std(photo(grassC, grassN), 1), 4),
+    telha: m(std(photo(roofC, roofN), 0.8), 2.2),
+    zinco: m(std(photo(zincC, zincN), 0.5, 0.35), 1.6),
     tile: m(std(tiles(512, 16, '#9a958c'), 0.32), 1.6),
     glass: m(std({}, 0.04, 0.9, { envMapIntensity: 1.6 }), 1),
     metal: m(std({}, 0.35, 0.8), 1),

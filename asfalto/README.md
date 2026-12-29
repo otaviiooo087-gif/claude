@@ -98,3 +98,6 @@ O Pão de Açúcar (com o Morro da Urca) e o Corcovado usam alturas reais, um po
 - produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
 - The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30
 - Whoever passes these heights on, changed or not, has to pass on both Copernicus texts above and this duty with them.
+
+## Texturas
+Grama, telha de barro e telha de zinco são fotos CC0 do Poly Haven (leafy_grass, clay_roof_tiles_02, corrugated_iron).

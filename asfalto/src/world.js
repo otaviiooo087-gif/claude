@@ -575,9 +575,9 @@ function favela(x0, x1, z0, z1) {
       const roof = rnd();
       if (roof < 0.14) {                                               // telha de barro
         for (const s of [-1, 1])
-          add(new THREE.BoxGeometry(w + 0.5, 0.12, d * 0.62).rotateX(s * 0.42), pick(['#a84e2e', '#8c4128']), cx, y + lift + 0.65, cz + s * d * 0.26);
+          add(new THREE.BoxGeometry(w + 0.5, 0.12, d * 0.62).rotateX(s * 0.42), pick(['#d8714a', '#b85a38']), cx, y + lift + 0.65, cz + s * d * 0.26, 'telha');
       } else if (roof < 0.34) {                                        // telha de fibrocimento com tijolos em cima
-        add(new THREE.BoxGeometry(w + 0.5, 0.07, d + 0.5).rotateX(0.12), pick(['#8b8f8e', '#7c8082', '#94897c']), cx, y + lift + 0.4, cz);
+        add(new THREE.BoxGeometry(w + 0.5, 0.07, d + 0.5).rotateX(0.12), pick(['#aeb3b2', '#9ca1a4', '#b3a695']), cx, y + lift + 0.4, cz, 'zinco');
         for (let k = 0; k < 4; k++) box(cx + (rnd() - 0.5) * w * 0.8, cz + (rnd() - 0.5) * d * 0.7, 0.45, 0.2, 0.25, '#8d5a45', y + 0.45);
       } else {                                                         // laje aberta
         if (rnd() < 0.5) {                                             // mureta

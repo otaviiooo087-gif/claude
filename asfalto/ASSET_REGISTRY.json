@@ -526,6 +526,29 @@
    "status": "aguarda aprovação"
   },
   {
+   "id": "textura/grama_telha_zinco",
+   "categoria": "textura",
+   "nome": "Grama, telha de barro e telha de zinco (fotos)",
+   "dimensoes_m": null,
+   "escala": "grama 4 m, telha 2,2 m, zinco 1,6 m por repetição",
+   "modelo": "src/textures.js",
+   "materiais": [
+    "grass",
+    "telha",
+    "zinco"
+   ],
+   "texturas": [
+    "assets/tex/grass_c.jpg",
+    "assets/tex/roof_c.jpg",
+    "assets/tex/zinc_c.jpg"
+   ],
+   "animacoes": [],
+   "referencias": [],
+   "versao": 1,
+   "licenca": "CC0 (Poly Haven)",
+   "status": "aguarda aprovação"
+  },
+  {
    "id": "relevo/morros",
    "categoria": "relevo",
    "nome": "Morros de granito com mata",
