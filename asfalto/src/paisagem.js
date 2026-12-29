@@ -7,11 +7,13 @@ import { AIRPORTS } from './alem.js';
 import { TOWNS } from './cidades.js';
 import { casa, CASA } from './casas.js';
 import loteriaUrl from '../assets/loterica.jpg';
+import { KEEPOUT } from './mansoes.js';
 
 export function buildScenery(scene) {
   let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   const free = (x, z, r, list = solids) => !list.some((o) => o.x0 < x + r && o.x1 > x - r && o.z0 < z + r && o.z1 > z - r)
+    && !KEEPOUT.some(([x0, x1, z0, z1]) => x0 < x + r && x1 > x - r && z0 < z + r && z1 > z - r)
     && !roads.some((o) => o.x < x + r && o.x + o.w > x - r && o.z < z + r && o.z + o.d > z - r);
   const paint = (geo, hex, jitter = 0) => {
     const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, c = new THREE.Color(hex), col = new Float32Array(p.count * 3);

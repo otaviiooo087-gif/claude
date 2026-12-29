@@ -196,11 +196,12 @@ function buildCondo(scene) {
   gpsLink([[gate, -40], [gate, 70]]);
 }
 
-export function createHomes({ scene, player, say, beep, closeMenu, api }) {
+export function createHomes({ scene, player, say, beep, closeMenu, api, extra = [] }) {
   buildCondo(scene);
   buildSuburb(scene);
+  PROPERTIES.push(...extra);                                  // residências que vêm com a patente
   const houses = PROPERTIES.map((p) => buildHouse(scene, p));
-  const s = { day: 1, hour: 9, owned: { 'IMV-001': 'own' }, home: 'IMV-001', debt: 0, caretaker: {}, value: 1, history: [] };
+  const s = { day: 1, hour: 9, owned: { 'IMV-001': 'own' }, home: 'IMV-001', debt: 0, caretaker: {}, value: 1, history: [], tier: null, seen: null };
   let current = null;
   const log = (text) => { s.history.unshift(`Dia ${s.day}: ${text}`); s.history.length = Math.min(s.history.length, 40); };
   const worth = (p) => Math.round(p.price * s.value);
@@ -241,8 +242,10 @@ export function createHomes({ scene, player, say, beep, closeMenu, api }) {
       options.push(['Trocar de roupa', () => setTimeout(api.wardrobe)]);
       options.push([s.caretaker[p.id] ? 'Dispensar o caseiro (R$ 450/semana)' : 'Contratar caseiro — R$ 450/semana', () => { s.caretaker[p.id] = !s.caretaker[p.id]; api.save(); }]);
       if (s.debt) options.push([`Pagar contas atrasadas — R$ ${s.debt}`, () => { if (api.money() < s.debt) return say('Dinheiro insuficiente', 1.5); api.pay(-s.debt); s.debt = 0; api.save(); }]);
-      if (how === 'own' && !p.start) options.push([`Vender — R$ ${Math.round(worth(p) * 0.85)}`, () => { api.pay(Math.round(worth(p) * 0.85)); delete s.owned[p.id]; if (s.home === p.id) s.home = 'IMV-001'; log(`vendeu ${p.name}`); locks(); closeMenu(); api.save(); }]);
+      if (how === 'own' && !p.start && !p.rank) options.push([`Vender — R$ ${Math.round(worth(p) * 0.85)}`, () => { api.pay(Math.round(worth(p) * 0.85)); delete s.owned[p.id]; if (s.home === p.id) s.home = 'IMV-001'; log(`vendeu ${p.name}`); locks(); closeMenu(); api.save(); }]);
       if (how === 'rent') options.push(['Entregar o aluguel', () => { delete s.owned[p.id]; if (s.home === p.id) s.home = 'IMV-001'; locks(); closeMenu(); api.save(); }]);
+    } else if (p.rank) {
+      options.push(['Exclusiva da patente: chega com a promoção', () => say('Suba de cargo para morar aqui', 2)]);
     } else {
       options.push([`Comprar — R$ ${worth(p)}`, () => {
         if (s.debt) return say('Pague as contas atrasadas primeiro', 2);
@@ -254,7 +257,7 @@ export function createHomes({ scene, player, say, beep, closeMenu, api }) {
         api.pay(-p.rent); s.owned[p.id] = 'rent'; log(`alugou ${p.name}`); beep(700); locks(); closeMenu(); api.save();
       }]);
     }
-    const info = how ? (how === 'rent' ? 'alugada' : 'sua') : 'à venda';
+    const info = how ? (how === 'rent' ? 'alugada' : 'sua') : p.rank ? 'da patente' : 'à venda';
     return [`${p.name} · ${info} · contas R$ ${p.bills + (p.fee || 0)}/semana`, options];
   }
 
@@ -263,6 +266,15 @@ export function createHomes({ scene, player, say, beep, closeMenu, api }) {
     state: s, houses, weekly, worth, sleep,
     get current() { return current; },
     estate: () => Object.entries(s.owned).filter(([, how]) => how === 'own').reduce((sum, [id]) => sum + worth(PROPERTIES.find((p) => p.id === id)), 0),
+    // entrega as casas até a patente atual; quando chega uma melhor, o protagonista se muda para ela
+    grant(rank) {
+      const mine = extra.filter((p) => p.rank <= rank), best = mine.at(-1);
+      for (const p of mine) s.owned[p.id] = 'own';
+      locks();
+      if (!best || (s.tier ?? 0) >= best.rank) return null;
+      s.tier = best.rank; s.home = best.id;
+      return best;
+    },
     home: () => houses.find((h) => h.p.id === s.home) || houses[0],
     menu() {
       if (player.car) return null;
@@ -283,7 +295,7 @@ export function createHomes({ scene, player, say, beep, closeMenu, api }) {
     clock: () => `Dia ${s.day} · ${String(Math.floor(s.hour)).padStart(2, '0')}h`,
     data: () => ({ ...s }),
     restore(d = {}) {
-      Object.assign(s, { day: d.day || 1, hour: d.hour ?? 9, owned: { 'IMV-001': 'own', ...d.owned }, home: d.home || 'IMV-001', debt: d.debt || 0, caretaker: { ...d.caretaker }, value: d.value || 1, history: [...(d.history || [])] });
+      Object.assign(s, { day: d.day || 1, hour: d.hour ?? 9, owned: { 'IMV-001': 'own', ...d.owned }, home: d.home || 'IMV-001', tier: d.tier ?? null, seen: d.seen ?? null, debt: d.debt || 0, caretaker: { ...d.caretaker }, value: d.value || 1, history: [...(d.history || [])] });
       locks();
     },
   };

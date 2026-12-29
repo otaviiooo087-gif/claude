@@ -6,7 +6,7 @@ import { buildPlane, dressJet } from './avioes.js';
 import { buildHeli } from './helicoptero.js';
 
 // cada posição da formação: f = metros à frente (+) ou atrás (−) do chefe, side = lado, min = patente que libera
-const SLOTS = [
+export const SLOTS = [
   { key: 'guia', min: 2, kind: 'car', f: 13, side: 0 },
   { key: 'retaguarda', min: 3, kind: 'car', f: -12, side: 0 },
   { key: 'moto1', min: 4, kind: 'moto', f: 0, side: 3.2 },
@@ -18,7 +18,7 @@ const SLOTS = [
   { key: 'retaguarda3', min: 9, kind: 'car', f: -30, side: 0 },
   { key: 'retaguarda4', min: 11, kind: 'car', f: -39, side: 0 },
 ];
-const HELI_ESCORT = [6, 9];                          // patentes que ganham o 1º e o 2º helicóptero
+export const HELI_ESCORT = [6, 9];                          // patentes que ganham o 1º e o 2º helicóptero
 export function createConvoy({ scene, player, api }) {
   let on = true;
   const cars = [], motos = [], guards = [], jets = [], helis = [], trail = [], slots = new Map();

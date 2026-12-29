@@ -25,6 +25,8 @@ import { createFamily, HOUSE } from './familia.js';
 import { Heli } from './helicoptero.js';
 import { createSummit } from './chefes.js';
 import { createFavors } from './favores.js';
+import { createEstates, ESTATES, padOf } from './mansoes.js';
+import { createPromo, benefits } from './promocao.js';
 import { createOps } from './operacoes.js';
 import { buildScenery } from './paisagem.js';
 import { createFavelaLife } from './favelavida.js';
@@ -421,7 +423,7 @@ function press(code) {
     }
   }
   if (/^Digit[1-9]$/.test(code)) $('menu').querySelectorAll('button')[code.slice(5) - 1]?.click();
-  if (code === 'Escape') closeMenu();
+  if (code === 'Escape') { closeMenu(); promo.close(); }
   if (code === 'KeyT') { manualDusk = true; duskWanted = 1 - duskWanted; say(duskWanted ? 'Fim de tarde' : 'Dia', 1.2); }
   if (code === 'KeyM') toggleMute();
   if (code === 'KeyN') toggleBigMap();
@@ -895,7 +897,7 @@ function tripCamera() {
 }
 // ---------- casas ----------
 const homes = createHomes({
-  scene, player, say, beep, closeMenu,
+  scene, player, say, beep, closeMenu, extra: ESTATES,
   api: {
     money: () => money, pay: (n) => (money += n), save: () => save(), wardrobe: () => empire.wardrobe(),
     rest: () => { crime.state.hp = 100; player.boost = 0; wanted = 0; },
@@ -906,6 +908,24 @@ const homes = createHomes({
   },
 });
 let sleeping = false;
+const estates = createEstates({ scene, parked });
+const promo = createPromo(() => { const h = homes.home(); empire.setWaypoint({ x: h.door.x, z: -190, label: h.p.name }); });
+// casa, carros e helicóptero da patente; e o aviso quando ela muda
+function checkRank() {
+  const best = homes.grant(crime.rank());
+  for (const e of ESTATES) if (homes.state.owned[e.id] && homes.home().p.id === e.id) estates.furnish(e);
+  if (best) {
+    estates.furnish(best);
+    if (best.pad && canHeli() && player.car !== heli) heli.park(...padOf(best), 0);
+  }
+  const level = crime.level(), seen = homes.state.seen ?? 0;
+  if (level <= seen) return;
+  homes.state.seen = level;
+  const top = RANKS.length - 1, rank = crime.rank();
+  promo.show(crime.rankName(), benefits(rank, Math.min(seen, top)), !!ESTATES.find((e) => e.rank > Math.min(seen, top) && e.rank <= rank));
+  beep(660); setTimeout(() => beep(880), 140); setTimeout(() => beep(1100), 280);
+  save();
+}
 // ---------- mapa grande ----------
 const mapPoints = () => [
   ...homes.houses.map((h) => ({ type: 'casa', x: h.door.x, z: h.door.z, label: h.p.name + (homes.state.owned[h.p.id] ? ' ✓' : '') })),
@@ -1517,11 +1537,12 @@ function frame(now) {
     moneyToast();
     updateStreet(pos);
     convoy.update(dt, pos);
+    estates.update(pos); if (started && !trip && !impacts.fallen) checkRank();
     family.update(dt); updateHouse(pos); summit.update(dt, pos); ops.update(dt); scenery.update(dt);
     heli.update(dt, player.car === heli); favela.update(dt);
     if (!player.car && !trip && !openAt && !impacts.fallen && !homes.current) {
       const got = empire.promote(crime.rank());
-      if (got) { const n = crime.reinforce(); say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
+      if (got) { const n = crime.reinforce(); if (!promo.open) say(`${RANKS[crime.rank()].name}: ${got.length ? `você ganhou ${got.join(' e ')}, ` : ''}${n} capanga(s) com você`, 6); save(); }
     }
     $('place').textContent = placeName(pos.x, pos.z);
     const close = player.car ? null : nearest();
@@ -1551,6 +1572,8 @@ function boot(data) {
   favors.restore(d?.favors);
   empire.restore(d?.empire);
   homes.restore(d?.homes);
+  homes.grant(crime.rank());
+  { const e = ESTATES.find((q) => q.id === homes.state.home); if (e) { estates.furnish(e); if (e.pad && canHeli()) heli.park(...padOf(e), 0); } }
   { const h = homes.home(); player.mesh.position.set(h.door.x, 0, h.door.z); player.h = h.p.face > 0 ? Math.PI : 0; player.mesh.rotation.y = player.h; }
   startMission(d?.mission || 0);
   if (!d?.mission && !found.size) return;

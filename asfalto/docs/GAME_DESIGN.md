@@ -28,3 +28,8 @@ A organização Montenegro (fictícia) faz uma proposta que pode ser aceita, rec
 - Delegacias e saguões de aeroporto com interior.
 - Motorista (Chefe de Área em diante), invasão de território, ordens para capangas (proteger, vigiar, buscar carro, entrega).
 - Mira na tela, clarão, faíscas, sangue discreto, queda animada.
+
+## Promoção e residências da patente
+- Ao subir de cargo aparece um cartão com o que foi liberado (`src/promocao.js`, calculado a partir das próprias tabelas do jogo).
+- Cinco residências em condomínio fechado (`src/mansoes.js`): Chefe de Bairro, de Cidade, de Estado, de Países e Don Mundial. Vêm com a patente, não se compram nem se vendem.
+- Ao chegar uma melhor, o protagonista se muda e o jogo passa a começar nela; dá para trocar em "Morar aqui".
