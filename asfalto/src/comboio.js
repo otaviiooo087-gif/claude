@@ -2,7 +2,7 @@ import { collideCar } from './actors.js';
 // Escolta da Família: o carro do chefe no meio, batedor na frente, motos dos lados, carros atrás e jatos no ar.
 import * as THREE from 'three';
 import { Vehicle, makePerson, walk } from './actors.js';
-import { buildPlane } from './avioes.js';
+import { buildPlane, dressJet } from './avioes.js';
 
 // cada posição da formação: f = metros à frente (+) ou atrás (−) do chefe, side = lado, min = patente que libera
 const SLOTS = [
@@ -64,7 +64,7 @@ export function createConvoy({ scene, player, api }) {
   function wing(dt, jet) {
     const flying = !!jet && jet.alt > 3 && on && api.rank() >= 3;
     if (!flying) { for (const j of jets) j.visible = false; return; }
-    while (jets.length < 2) { const j = buildPlane('jato'); j.visible = false; j.userData.inside.visible = false; j.rotation.order = 'YXZ'; scene.add(j); jets.push(j); }
+    while (jets.length < 2) { const j = dressJet(buildPlane('jato')); j.visible = false; j.userData.inside.visible = false; j.rotation.order = 'YXZ'; scene.add(j); jets.push(j); }
     jets.forEach((j, i) => {
       offset.set(i ? -15 : 15, -1, 3).applyQuaternion(jet.mesh.quaternion);
       goal.copy(jet.pos).add(offset); goal.y = Math.max(2, goal.y);

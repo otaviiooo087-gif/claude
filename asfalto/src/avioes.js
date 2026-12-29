@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
 import { ground } from './terrain.js';
 import { collide } from './actors.js';
+import { attachSupercar } from './supercarro.js';
 
 const m = (color, metalness = 0.3, roughness = 0.35, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
 const metal = m('#c8ccd2', 0.9, 0.3), tyre = m('#141416', 0, 0.9), window_ = m('#0d1822', 0.8, 0.08), panel = m('#1d2026', 0.3, 0.6),
@@ -105,12 +106,20 @@ export function buildPlane(type) {
   return g;
 }
 
+// troca a fuselagem feita por código pelo caça 3D, mantendo a cabine para a visão de dentro
+export function dressJet(g) {
+  for (const c of g.children) if (c.isMesh) c.visible = false;
+  const skin = new THREE.Group(); g.add(skin); attachSupercar(skin, 'caca', '#14161b');
+  g.userData.skin = skin;
+  return g;
+}
+
 // avião pilotável, com a mesma cara de veículo para o resto do jogo
 export class Plane {
   constructor(scene, type, x, z, h) {
     this.kind = 'plane'; this.type = type; this.h = h; this.v = 0; this.throttle = 0; this.alt = 0; this.pitch = 0; this.bank = 0;
     this.spec = { r: type === 'jato' ? 3 : 5, top: type === 'jato' ? 70 : 60 };
-    this.mesh = buildPlane(type); this.mesh.rotation.order = 'YXZ';
+    this.mesh = buildPlane(type); if (type === 'jato') dressJet(this.mesh); this.mesh.rotation.order = 'YXZ';
     this.mesh.position.set(x, 0, z); this.mesh.rotation.y = h; scene.add(this.mesh);
   }
   get pos() { return this.mesh.position; }

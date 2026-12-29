@@ -5,6 +5,8 @@ import { roads, solids } from './world.js';
 import { batch, block, sign } from './imoveis.js';
 import { AIRPORTS } from './alem.js';
 import { TOWNS } from './cidades.js';
+import { casa, CASA } from './casas.js';
+import loteriaUrl from '../assets/loterica.jpg';
 
 export function buildScenery(scene) {
   let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -75,6 +77,45 @@ export function buildScenery(scene) {
     stations.push({ x, z, name });
   }
   scene.add(pumps.into(new THREE.Group()));
+
+  // ---------- lotéricas (fachada fotográfica enviada pelo usuário, com letreiro inventado) ----------
+  const lotericas = [];
+  {
+    const tex = new THREE.TextureLoader().load('data:image/jpeg;base64,' + loteriaUrl); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new THREE.BoxGeometry(7, 7, 7), uv = geo.attributes.uv;
+    // quadrantes da folha: frente, paredes, fundos e laje — faces do cubo na ordem +x -x +y -y +z -z
+    [[0.5, 0.5], [0.5, 0.5], [0.5, 0], [0.5, 0], [0, 0.5], [0, 0]].forEach(([u, v], face) => {
+      for (let k = face * 4; k < face * 4 + 4; k++) uv.setXY(k, u + 0.004 + uv.getX(k) * 0.492, v + 0.004 + uv.getY(k) * 0.492);
+    });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    const onRoad = (x, z) => roads.some((o) => x > o.x && x < o.x + o.w && z > o.z && z < o.z + o.d);
+    for (const [from, to] of [[-290, 150], [700, 940], [1380, 1620], [2060, 2320], [2955, 3400]]) {
+      search: for (const gap of [9, 12, 16]) for (let z = -200; z < 190; z += 3) for (let x = from; x < to; x += 3) {
+        const face = onRoad(x, z + gap) ? 1 : onRoad(x, z - gap) ? -1 : 0;           // a porta dá para a rua
+        if (!face || !free(x, z, 4.2)) continue;
+        const m = new THREE.Mesh(geo, mat); m.position.set(x, 3.5, z); if (face < 0) m.rotation.y = Math.PI; m.castShadow = m.receiveShadow = true; scene.add(m);
+        block(x - 3.5, z - 3.5, x + 3.5, z + 3.5);
+        lotericas.push({ x, z: z + face * 5.5 });
+        break search;
+      }
+    }
+  }
+
+  // ---------- casas de bairro de frente para a rua ----------
+  const casas = [];
+  {
+    const onRoad = (x, z) => roads.some((o) => x > o.x && x < o.x + o.w && z > o.z && z < o.z + o.d);
+    for (const [from, to, max] of [[-290, 150, 6], [700, 940, 4], [1380, 1620, 4], [2060, 2320, 4], [440, 680, 3], [960, 1360, 3]]) {
+      let n = 0;
+      for (const gap of [11, 14, 18]) for (let z = -200; z < 190 && n < max; z += 4) for (let x = from; x < to && n < max; x += 4) {
+        const face = onRoad(x, z + gap) ? 1 : onRoad(x, z - gap) ? -1 : 0;
+        if (!face || !free(x, z, CASA.hz + 0.3)) continue;                        // a porta fica no lado +x do modelo
+        const h = casa(); h.position.set(x, 0, z); h.rotation.y = -face * Math.PI / 2; scene.add(h);
+        block(x - CASA.hz, z - CASA.hx, x + CASA.hz, z + CASA.hx);
+        casas.push({ x, z, face }); n++;
+      }
+    }
+  }
 
   // ---------- lavouras e outdoors na beira da estrada ----------
   const b = batch();
@@ -166,5 +207,5 @@ export function buildScenery(scene) {
     });
     birds.instanceMatrix.needsUpdate = true;
   };
-  return { update, stations };
+  return { update, stations, lotericas, casas };
 }

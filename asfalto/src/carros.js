@@ -1,7 +1,7 @@
 // Carrocerias em superfícies curvas (seções transversais ao longo do comprimento),
 // com caixas de roda, vidros, colunas, rodas de liga, placas e pintura de viatura e táxi.
 // Modelos originais, sem marcas reais.
-import { attachSupercar } from './supercarro.js';
+import { attachSupercar, CARS3D } from './supercarro.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -220,7 +220,7 @@ let made = 0;
 // monta um carro em g; devolve as luzes da viatura (ou undefined)
 export function buildCar(g, kind, style, color) {
   const name = kind === 'police' ? 'serrano' : kind === 'taxi' ? 'sedan' : style, m = MODELS[name];
-  if (name === 'conceito') { attachSupercar(g, color); return undefined; }
+  if (CARS3D[name]) { attachSupercar(g, name, color); return undefined; }
   const body = paint(kind === 'taxi' ? '#f2b705' : kind === 'police' ? '#101215' : color);
   const roofPaint = kind === 'police' ? paint('#eef0f2') : body;
   add(g, cached('body' + name, () => bodyGeo(m)), body);

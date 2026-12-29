@@ -63,6 +63,8 @@
   #hint{bottom:14px;width:100%;text-align:center;font-size:15px}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#10243fee,#f2753bdd);text-align:center;padding:20px;z-index:5}
   #start button{display:none}
+  #credits{position:absolute;bottom:3px;left:8px;right:8px;font:8px system-ui;opacity:.7;pointer-events:none}
+  #start button{position:relative;z-index:1}
   #start.ready button{display:inline-block}
   #start.ready #loading{display:none}
   #loading{display:flex;flex-direction:column;align-items:center;gap:10px;font-weight:700}
@@ -70,6 +72,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   #start h1{margin:0;font-size:clamp(34px,8vw,72px);letter-spacing:2px}
   #start button{font:700 22px system-ui;padding:14px 46px;border:0;border-radius:40px;background:#ffd23f;cursor:pointer}
+  @media (max-height:520px){#start{gap:5px;padding:6px}#start h1{font-size:26px}#start h1 br{display:none}#start p{margin:0;font-size:11px;line-height:1.25}#start button{font-size:16px;padding:7px 30px}#credits{font-size:6px}}
   #touch{display:none}
   .touch #touch{display:block}
   .touch #map{top:96px;bottom:auto;transform:scale(.75);transform-origin:top left}
@@ -119,7 +122,7 @@
   <button id="play">JOGAR</button>
   <button id="new">Novo jogo</button>
   <button id="vila">IR DE MOTO PARA A VILA (novo)</button>
-  <small style="position:absolute;bottom:3px;left:8px;right:8px;font:8px system-ui;opacity:.7">Carro esportivo: "Car Concept" © 2024 Darmstadt Graphics Group GmbH (Eric Chadwick), CC BY 4.0, simplificado e sem logotipos. Relevo: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Whoever passes these heights on, changed or not, has to pass on both Copernicus texts above and this duty with them.</small>
+  <small id="credits">Carro esportivo: "Car Concept" © 2024 Darmstadt Graphics Group GmbH (Eric Chadwick), CC BY 4.0, simplificado e sem logotipos. Relevo: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Whoever passes these heights on, changed or not, has to pass on both Copernicus texts above and this duty with them.</small>
 </div>
 <script>/*GAME*/</script>
 </body>

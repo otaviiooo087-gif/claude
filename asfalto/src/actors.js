@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solids } from './world.js';
 import { PIER } from './beach.js';
 import { register } from './skins.js';
+import { CARS3D } from './supercarro.js';
 import { buildCar, buildBike, buildDriver, driverEye, wheel, STYLE_NAMES, MODELS } from './carros.js';
 
 const mats = {};
@@ -159,6 +160,10 @@ export class Vehicle {
       buildDriver(me, kind, mix, true, head);
       bake(me); bake(head); me.add(head);
       this.eye = driverEye(kind, mix);
+      if (CARS3D[mix] && kind === 'car') {                                    // interior do próprio modelo
+        const eye = CARS3D[mix].eye;
+        if (eye) { this.eye.set(...eye); this.interior = true; r.scale.setScalar(0.001); me.scale.setScalar(0.001); }
+      }
       me.visible = false; g.add(me);
       r.visible = kind === 'police'; g.add(r);
     }
