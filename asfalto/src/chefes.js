@@ -23,7 +23,7 @@ export function createSummit({ scene, player, say, showMenu, closeMenu, api }) {
     const ring = [[-24, -16], [0, -18], [24, -16], [-24, 2], [24, 2], [-24, 20], [-8, 24], [8, 24], [24, 20], [-44, 37], [44, 37], [-16, 37], [16, 37]];
     ring.forEach(([dx, dz], i) => person(x + dx, z + dz, Math.atan2(dx, dz), i % 2 ? 'M08' : 'M05', '#0e0f12'));
     // os carros de cada um
-    for (let i = 0; i < 6; i++) { const c = new Vehicle(scene, 'car', x - 20 + i * 8, z + 28, 0, '#0b0c0e', ['imperial', 'colosso', 'andino'][i % 3]); if (c.rider) c.rider.visible = true; cars.push(c); }
+    for (let i = 0; i < 6; i++) { const c = new Vehicle(scene, 'car', x - 20 + i * 8, z + 28, 0, '#0b0c0e', i % 2 ? 'colosso' : 'imperial'); if (c.rider) c.rider.visible = true; cars.push(c); }
     active = { step: 0, done: false, ambushAt: Math.random() < 0.35 ? 2 : -1 };
   }
   function end() {

@@ -157,15 +157,18 @@ function setVisible(g, skin, on) {
   for (const c of skin.parts) c.visible = !on;
 }
 
-const forward = new THREE.Vector3();
+const forward = new THREE.Vector3(), spot = new THREE.Vector3();
+// quem está montado num veículo tem posição relativa a ele
+const where = (g) => (g.userData.nested ? g.getWorldPosition(spot) : spot.copy(g.position));
 let timer = 0, chosen = new Set();
 export function updateSkins(dt, center, limit) {
   if (!ready) return;
   if ((timer -= dt) <= 0) {
     timer = 0.3;
-    for (let i = people.length - 1; i >= 0; i--) if (!people[i].parent) people.splice(i, 1);
-    const near = people.filter((g) => g.visible && g.position.distanceTo(center) < 55)
-      .sort((a, b) => a.position.distanceToSquared(center) - b.position.distanceToSquared(center)).slice(0, limit);
+    for (let i = people.length - 1; i >= 0; i--) if (!people[i].parent || (people[i].userData.nested && !people[i].parent.parent)) people.splice(i, 1);
+    const near = people.filter((g) => g.visible && (!g.userData.nested || g.parent.visible))
+      .map((g) => [g, where(g).distanceToSquared(center)]).filter(([, d]) => d < 55 * 55)
+      .sort((a, b) => a[1] - b[1]).slice(0, limit).map(([g]) => g);
     const next = new Set(near);
     for (const g of chosen) if (!next.has(g) && g.userData.skin) setVisible(g, g.userData.skin, false);
     for (const g of next) {

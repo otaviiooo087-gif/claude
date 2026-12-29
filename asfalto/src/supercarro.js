@@ -16,7 +16,8 @@ export const CARS3D = {
   conceito: { data: conceito },
   colosso: { data: escalade, scale: 0.578, eye: [0.47, 1.55, 0.2], body: /^car body/, smooth: 1.1,
     recolor: { '^interior$': ['#1d1e23', 0.7, 0.1], 'combined_texture': ['#2a2c30', 0.35, 0.8], '^EGraphics': ['#3a3d42', 0.3, 0.9] } },   // couro escuro e sem o brasão
-  imperial: { data: imperador, eye: [0.42, 1.2, 0.15], body: /Artic_White|paint/ },
+  imperial: { data: imperador, eye: [0.42, 1.2, 0.15], body: /Artic_White|paint/,
+    recolor: { 'leatherblue': ['#c8b293', 0.6, 0.05], 'leatherlight': ['#8a745a', 0.6, 0.05] } },   // couro caramelo no lugar do azul
 };
 const models = {};
 function load({ data, scale = 1, smooth = 0.6, recolor = {} }) {

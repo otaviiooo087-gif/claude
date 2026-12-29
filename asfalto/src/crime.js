@@ -313,7 +313,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
 
   const remove = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
   function despawn() {
-    for (let i = foes.length - 1; i >= 0; i--) if (foes[i] !== boss && !foes[i].busy) remove(foes, i);
+    for (let i = foes.length - 1; i >= 0; i--) if (foes[i] !== boss && !foes[i].busy && !foes[i].keep) remove(foes, i);
     activeTurf = -1;
   }
 
@@ -347,11 +347,11 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
         activeTurf = i; say(`Área rival: ${t.name}`, 2);
         for (let k = 0; k < t.men; k++) {
           const a = (k / t.men) * Math.PI * 2;
-          foes.push(actor(t.x + Math.cos(a) * t.r * 0.55, t.z + Math.sin(a) * 9, t.gang, 'foe', 70));
+          const f = actor(t.x + Math.cos(a) * t.r * 0.55, t.z + Math.sin(a) * 9, t.gang, 'foe', 70); f.turf = i; foes.push(f);
         }
       }
       if (activeTurf !== i) return;
-      if (!foes.some((f) => f.type === 'foe' && !f.dead)) {
+      if (!foes.some((f) => f.turf === i && !f.dead)) {
         s.turf.add(i); activeTurf = -1; gain(300); api.pay(1000);
         say(`Território conquistado: ${t.name}`, 3); api.save();
       } else if (d > t.r + 70) despawn();
@@ -451,6 +451,16 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     if (api.money() < price) return say('Dinheiro insuficiente', 1.5);
     api.pay(-price); then(); beep(700); api.save();
   }
+  function upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); }
+  // armas dos capangas: aceita dinheiro limpo e sujo
+  function gearItem() {
+    const g = GEAR[s.gear + 1];
+    if (!g) return [['Capangas já estão com fuzis ✓', () => say('Já é o melhor armamento', 2)]];
+    return [[`Armar os capangas: ${g.name} — R$ ${g.price}`, () => {
+      if (api.money() + api.dirtyMoney() < g.price) return say(`Faltam R$ ${g.price - api.money() - api.dirtyMoney()}`, 2);
+      api.spend(g.price); upgrade(); beep(700); say(`Capangas armados com ${g.name.toLowerCase()}`, 2.5); api.save();
+    }]];
+  }
   // devolve o menu do lugar onde o jogador está, se houver
   function menu() {
     if (player.car) return null;
@@ -461,6 +471,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
         return [`${has ? 'Munição: ' : ''}${w.name} — R$ ${price}`, () => buy(price, () => { s.ammo[i] = (s.ammo[i] || 0) + w.ammo; s.weapon = i; giveGun(player.mesh, i); })];
       }),
       ['Colete — R$ 1000', () => buy(1000, () => (s.armor = 100))],
+      ...(rank() >= 1 ? gearItem() : []),
     ]];
     if (HQS.some(([x, z]) => near(x, z))) {
       const extra = api.hq?.() || [];
@@ -468,6 +479,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
       return [`Sede da Família · ${rankName()}${nextRank ? ` (${s.respect}/${nextRank.at} respeito)` : ''}`, [
         [`Recrutar capanga (${s.crew}/${RANKS[r].crew}) — R$ 500`, () => (s.crew < RANKS[r].crew ? buy(500, () => { s.crew++; hire(); }) : say('Suba de cargo para ter mais capangas', 2))],
         ['Descansar e curar — R$ 100', () => buy(100, () => (s.hp = 100))],
+        ...(r >= 1 ? gearItem() : []),
         ...extra,
       ]];
     }
@@ -486,9 +498,12 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     spawnFoes(x, z, n) {
       return Array.from({ length: n }, (_, k) => {
         const f = actor(x + Math.cos((k / n) * 6.28) * 7, z + Math.sin((k / n) * 6.28) * 4, '#4a1d6b', 'foe', 70);
-        foes.push(f); return f;
+        f.keep = true; foes.push(f); return f;                    // inimigos de um serviço ficam até caírem
       });
     },
+    // serviço perdido ou cancelado: os inimigos dele vão embora
+    drop(list) { for (const f of list) { const i = foes.indexOf(f); if (i >= 0 && !f.dead) remove(foes, i); } },
+    gearItem,
     // capangas que entram junto numa invasão
     order(kind) { order = kind; post = kind === 'esperar' ? player.mesh.position.clone() : null; },
     get orderName() { return order; },
@@ -499,7 +514,7 @@ export function createCrime({ scene, player, people, camera, api, say, beep, sho
     raidNow() { raidTimer = 0; },
     peace(seconds) { raid = null; raidTimer = seconds; },
     // troca as armas de todos os capangas
-    upgrade() { s.gear++; for (const c of crew) giveGun(c.mesh, GEAR[s.gear].gun); },
+    upgrade,
     // um homem não volta do serviço
     lose() { const c = crew.find((q) => !q.dead); if (!c) return; scene.remove(c.mesh); crew.splice(crew.indexOf(c), 1); s.crew = Math.max(0, s.crew - 1); },
     // comboio armado: homens descem dos carros e trocam tiro com quem segura a área

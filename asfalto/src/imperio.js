@@ -16,15 +16,15 @@ export const OUTFITS = [
 ];
 export const FLEET = [
   { name: 'Moto preta da Família', rank: 1, price: 1800, kind: 'moto', color: '#0d0e10' },
-  { name: 'Sedã do Chefe de Cidade', rank: 2, price: 7000, kind: 'car', style: 'sedan', color: '#0d0e10' },
-  { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'suv', color: '#15171b' },
+  { name: 'SUV preta do Chefe de Cidade', rank: 2, price: 7000, kind: 'car', style: 'colosso', color: '#0d0e10' },
+  { name: 'SUV blindada', rank: 3, price: 18000, kind: 'car', style: 'colosso', color: '#15171b' },
   { name: 'Picape do Chefe de País', rank: 5, price: 35000, kind: 'car', style: 'pickup', color: '#0b0c0e' },
-  { name: 'Serrano do Chefe de Município', rank: 3, price: 26000, kind: 'car', style: 'serrano', color: '#0b0c0e' },
-  { name: 'Imperial do Chefe de Estado', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
-  { name: 'Soberano, a limusine do Chefe de País', rank: 5, price: 150000, kind: 'car', style: 'soberano', color: '#08090a' },
+  { name: 'Colosso do Chefe de Município', rank: 3, price: 26000, kind: 'car', style: 'colosso', color: '#0b0c0e' },
+  { name: 'Imperador do Chefe de Estado', rank: 4, price: 80000, kind: 'car', style: 'imperial', color: '#0b0c0e' },
+  { name: 'Imperador, a limusine do Chefe de País', rank: 5, price: 150000, kind: 'car', style: 'imperial', color: '#08090a' },
   { name: 'Falcão GT, o esportivo do chefe', rank: 3, price: 200000, kind: 'car', style: 'conceito', color: '#8a0f1a' },
-  { name: 'Brasão preto 4x4', rank: 2, price: 45000, kind: 'car', style: 'brasao', color: '#0b0c0e' },
-  { name: 'Andino SW 4x4 preto', rank: 3, price: 90000, kind: 'car', style: 'andino', color: '#0b0c0e' },
+  { name: 'Colosso preto 4x4', rank: 2, price: 45000, kind: 'car', style: 'colosso', color: '#0b0c0e' },
+  { name: 'Colosso blindado do Capo', rank: 3, price: 90000, kind: 'car', style: 'colosso', color: '#0b0c0e' },
   { name: 'Colosso, o SUV do Don', rank: 4, price: 180000, kind: 'car', style: 'colosso', color: '#08090a' },
 ];
 export const JET = { rank: 3, price: 40000, legal: 90000 };
@@ -56,6 +56,10 @@ const JOBS = [
   { min: 3, title: 'Guerra no Mercadão', call: 'Campo Grande tem dono novo querendo aparecer. Resolve isso.', steps: [['Enfrente os rivais no Mercadão', 3720, 105, 7]], dirty: 24000, respect: 750 },
   { min: 4, title: 'Alvo: o patriarca Vidal', call: 'Os Vidal passaram do limite. O velho está em Ciudad Guaraní, bem cercado.', steps: [['Elimine o patriarca e a escolta', 4200, 112, 9]], dirty: 48000, respect: 1400 },
   { min: 5, title: 'Cúpula na fronteira', call: 'Os chefes da fronteira vão se reunir em Santa Rosa. A mesa é sua se sobrar alguém.', steps: [['Limpe a praça de Santa Rosa', 4620, 60, 10], ['Volte à Casa da Família', 560, -66]], dirty: 90000, respect: 2500 },
+  { min: 2, title: 'Pegar o chefe: Nego Vito, da máfia do cais', call: 'O Nego Vito desvia nossa carga no cais. Traz a cabeça do negócio dele abaixo.', steps: [['Derrube o Nego Vito e a escolta', 3260, 368, 6]], dirty: 14000, respect: 600 },
+  { min: 3, title: 'Pegar o chefe: Barão da Aparecida', call: 'O Barão está juntando gente na estrada. Acaba com a reunião dele.', steps: [['Derrube o Barão e os homens dele', 1500, 40, 8]], dirty: 26000, respect: 900 },
+  { min: 4, title: 'Pegar o chefe: Capitão Morais', call: 'O Capitão montou milícia em Campo Grande. Vai com tudo.', steps: [['Derrube o Capitão Morais', 3720, 190, 10]], dirty: 52000, respect: 1600 },
+  { min: 5, title: 'Pegar o chefe: El Turco, da fronteira', call: 'El Turco manda na fronteira. Tira ele e a rota é nossa.', steps: [['Derrube El Turco na praça de Santa Rosa', 4620, 100, 12]], dirty: 95000, respect: 2600 },
   { min: 3, title: 'Negócio em São Paulo', call: 'O pessoal de São Paulo quer conversar. Leva a mala até lá.', steps: [['Pegue a mala na sede', -37, 40], ['Entregue na sede de São Paulo', 3062, -40]], dirty: 15000, respect: 500 },
 ];
 
@@ -119,8 +123,9 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
     if (ok) {
       const d = job.data;
       api.dirty(d.dirty); api.gain(d.respect); s.done++;
+      job.done?.();
       say(`${BOSS}: "Bom trabalho." +R$ ${d.dirty} (dinheiro sujo) · +${d.respect} respeito`, 4); beep(900);
-    } else say(text, 3);
+    } else { say(text, 3); if (job.group) api.drop(job.group); }
     job = null; beam.visible = false; arrows.count = 0; route = []; next = 60; api.save();
   }
 
@@ -202,6 +207,8 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
       api.deliver(car); api.save();
       return got;
     },
+    // serviço pedido por outro chefe; done() roda quando for cumprido
+    start(data, done) { if (job) return false; job = { data, i: 0, done }; step(); return true; },
     board() {
       if (s.family !== 'sim') return invite();
       if (job) return say(`Você já está no serviço: ${job.data.title}`, 2);
@@ -234,7 +241,7 @@ export function createEmpire({ scene, player, say, beep, showMenu, closeMenu, no
       let done = false;
       if (st.length === 1) done = api.wanted() === 0;
       else if (job.group) done = job.group.every((f) => f.dead);
-      else if (st[4] === 'aviao') done = api.landed() && Math.hypot(pos.x - st[1], pos.z - st[2]) < 110;
+      else if (st[4] === 'aviao') done = (api.landed() && Math.hypot(pos.x - st[1], pos.z - st[2]) < 110) || api.byPilot(st[1], st[2]);   // vale também voando com o piloto
       else done = Math.hypot(pos.x - st[1], pos.z - st[2]) < 6;
       if (done) {
         beep(700);

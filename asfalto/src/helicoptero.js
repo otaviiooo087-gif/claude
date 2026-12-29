@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { collide, makePerson } from './actors.js';
 import { ground } from './terrain.js';
 
-function build() {
+export function buildHeli() {
   const g = new THREE.Group(), std = (color, roughness = 0.35, metalness = 0.5, extra) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
   const body = std('#0d0f13', 0.2, 0.7), gold = std('#c9a227', 0.25, 0.9), dark = std('#23262b', 0.6), glass = std('#6f9cb8', 0.05, 0.6, { transparent: true, opacity: 0.45 });
   const add = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
@@ -31,7 +31,7 @@ export class Heli {
   constructor(scene, x, z, h) {
     this.kind = 'plane'; this.heli = true; this.spec = { r: 2.6, top: 45 };
     this.h = h; this.v = 0; this.throttle = 0; this.alt = 0; this.auto = null; this.spin = 0;
-    const { g, rotor, tail } = build();
+    const { g, rotor, tail } = buildHeli();
     this.mesh = g; this.rotor = rotor; this.tail = tail; g.rotation.order = 'YXZ'; scene.add(g);
     const pilot = (this.pilot = makePerson('#0e0f12', '#0e0f12')); pilot.userData.look = 'M05';
     this.park(x, z, h);

@@ -120,16 +120,13 @@ export class Vehicle {
     const g = (this.mesh = new THREE.Group());
     if (kind === 'moto') {
       buildBike(g, color);
-      const r = (this.rider = new THREE.Group());
-      part(r, capsule(0.26, 0.42), std('#23262b'), 0, 1.5, -0.15).rotation.x = 0.3;
-      part(r, sphere(0.26), paint(color), 0, 2.05, 0.02);
-      part(r, rbox(0.36, 0.14, 0.12), GLASS(), 0, 2.06, 0.23);
-      for (const x2 of [-0.22, 0.22]) {
-        part(r, capsule(0.11, 0.45), std('#2b2d42'), x2, 1.02, 0).rotation.x = -1.1;
-        part(r, capsule(0.08, 0.55), std('#23262b'), x2 * 1.4, 1.48, 0.22).rotation.x = -1.15;
-      }
-      if (color !== '#0b0c0e') part(r, rbox(0.72, 0.62, 0.6, 0.06), std('#e85d04', 0.6), 0, 1.45, -0.75);  // baú de entrega
-      bake(r);
+      const r = (this.rider = makePerson('#23262b'));      // personagem de verdade, sentado, com capacete
+      r.userData.look = color === '#0b0c0e' || color === '#0d0e10' ? 'M08' : 'Delivery';
+      r.userData.ride = r.userData.nested = true;
+      r.userData.legs.forEach((l, i) => { l.rotation.x = -1.35; l.rotation.z = i ? 0.16 : -0.16; r.userData.knees[i].rotation.x = 1.4; });   // de longe também vai sentado
+      r.userData.arms.forEach((arm, i) => { arm.rotation.x = -1; r.userData.elbows[i].rotation.x = -0.3; });
+      r.position.set(0, 0, -0.27);
+      if (color !== '#0b0c0e' && color !== '#0d0e10') part(g, rbox(0.5, 0.45, 0.42, 0.06), std('#e85d04', 0.6), 0, 1.18, -0.86);  // baú de entrega
       r.visible = false; g.add(r);
     } else if (kind === 'boat') {
       part(g, rbox(2, 0.7, 4.6, 0.3), paint(color), 0, 0.45, 0);

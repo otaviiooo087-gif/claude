@@ -52,7 +52,7 @@ export function createOps({ scene, player, say, showMenu, closeMenu, crime, api 
     if (route.length < 2) route.unshift({ x: t.x - 90, z: t.z });
     const [a, b] = route, h = Math.atan2(b.x - a.x, b.z - a.z);
     const cars = Array.from({ length: n }, (_, c) => {
-      const v = new Vehicle(scene, 'car', a.x - Math.sin(h) * c * 8, a.z - Math.cos(h) * c * 8, h, '#0b0c0e', c % 2 ? 'brasao' : 'andino');
+      const v = new Vehicle(scene, 'car', a.x - Math.sin(h) * c * 8, a.z - Math.cos(h) * c * 8, h, '#0b0c0e', 'colosso');
       if (v.rider) v.rider.visible = true;
       v.i = 1; return v;
     });
