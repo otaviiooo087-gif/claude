@@ -27,6 +27,7 @@ import { createSummit } from './chefes.js';
 import { createFavors } from './favores.js';
 import { createEstates, ESTATES, padOf } from './mansoes.js';
 import { createPromo, benefits } from './promocao.js';
+import { createUpdater, resumePoint } from './atualiza.js';
 import { createAirCover } from './aerea.js';
 import { createPowers, buildDistrict } from './poderes.js';
 import { createOps } from './operacoes.js';
@@ -417,6 +418,7 @@ function press(code) {
       romance.phone([['Ligar para o Capo Salvatore', () => setTimeout(empire.callBoss)], ['Meu império', () => setTimeout(empire.goods)], ['Namoradas e contatos', () => setTimeout(romance.people)],
         ['Comandar capangas', () => setTimeout(crewMenu)],
         ['Poderes da patente', () => setTimeout(powers.open)],
+        ['Minha casa: ir agora', () => { closeMenu(); goHome(); }],
         ['Marcar reunião com um chefe (pedir favor)', () => setTimeout(favors.open)],
         [`Escolta: ${convoy.on ? 'ligada' : 'desligada'}`, () => { closeMenu(); const on = convoy.toggle(); say(!on ? 'Escolta dispensada' : crime.rank() < 2 ? `Escolta é para ${RANKS[2].name} ou mais` : 'Escolta ligada', 2.5); }], ['Soltar fogos', () => { closeMenu(); events.fireworks(); }], ['Chamar meu carro', () => { closeMenu(); callCar(); }], ['Chamar o helicóptero', () => { closeMenu(); callHeli(); }], ['Chamar o motorista', () => setTimeout(driverMenu)], ['Invadir um território', () => setTimeout(invadeMenu)], ['Poder e territórios', () => setTimeout(powerMenu)], ['Escada de cargos', () => setTimeout(ladderMenu)], ['Convocar reunião de chefes', () => { closeMenu(); summit.convene(); }], ['Delegar serviço aos capangas', () => setTimeout(ops.missions)], ['Mandar comboio armado', () => setTimeout(ops.invade)],
         ...(crime.rank() >= TREASURER && city.state.dirty ? [[`Caixa da Família: lavar R$ ${city.state.dirty} (fica 85%)`, () => { const got = Math.round(city.state.dirty * 0.85); city.state.dirty = 0; money += got; closeMenu(); say(`O tesoureiro lavou tudo: +R$ ${got}`, 3); save(); }]] : []), ...(crime.raid ? [[`Traçar rota para defender ${crime.raid.name}`, () => { closeMenu(); empire.setWaypoint({ x: crime.raid.x, z: crime.raid.z, label: crime.raid.name }); }]] : []),
@@ -930,6 +932,14 @@ const homes = createHomes({
 let sleeping = false;
 const estates = createEstates({ scene, parked, say });
 const promo = createPromo(() => { const h = homes.home(); empire.setWaypoint({ x: h.door.x, z: -190, label: h.p.name }); });
+// leva direto para a casa (a pé, fora de perigo)
+function goHome() {
+  if (player.car || trip) return say('Desça do veículo primeiro', 2);
+  if (wanted || crime.underFire()) return say('Agora não: tem gente atrás de você', 2.5);
+  const h = homes.home();
+  player.mesh.position.set(h.door.x, 0, h.door.z); player.h = player.mesh.rotation.y = h.p.face > 0 ? Math.PI : 0; first = true;
+  say(`${h.p.name}${ESTATES.some((e) => e.id === h.p.id) ? '' : ' · a casa nova chega quando você virar ' + RANKS[1].name}`, 4);
+}
 // casa, carros e helicóptero da patente; e o aviso quando ela muda
 function checkRank() {
   const best = homes.grant(crime.rank());
@@ -1611,6 +1621,14 @@ $('new').onclick = () => {
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);
+// atualização sem reiniciar: só troca quando o jogador está a pé ou parado, sem perigo
+createUpdater({
+  safe: () => !started || (!trip && !chauffeur && !openAt && !wanted && !impacts.fallen && !empire.job && !crime.underFire() && (!player.car || (!(player.car.alt > 0.5) && Math.abs(player.car.v) < 1))),
+  say, snapshot: () => { if (started) save(); const p = (player.car || player).mesh.position; return { x: p.x, z: p.z, h: player.car?.h ?? player.h, started }; },
+});
+const back = resumePoint();
+if (back?.started) { player.mesh.position.set(back.x, 0, back.z); player.h = player.mesh.rotation.y = back.h; collide(player.mesh.position, 0.5); $('play').click(); say('Jogo atualizado. Segue de onde parou', 4); }
+
 requestAnimationFrame(frame);
 
 window.__game = { favors, chauffeurTo: (x, z) => ride({ x, z, label: "teste" }, familyCar), casas: scenery.casas, lotericas: scenery.lotericas, Vehicle, scene, stations: scenery.stations, ops, summit, ladderMenu, heli, callHeli, heliMenu, family, cayman, powerMenu, bribe, addWanted, get familyCar() { return familyCar; }, convoy, events, crime2: () => crime, AIRPORTS, homes, fullMap, mapPoints, solids, roads, jet, empire, hand, camera, press, keys, get trip() { return trip; }, impacts, traffic, people, bumps, city, romance, spots, crime, renderer, player, parked, get mission() { return mission; }, get wanted() { return wanted; }, get money() { return money; } };

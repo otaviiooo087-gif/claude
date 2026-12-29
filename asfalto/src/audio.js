@@ -13,6 +13,8 @@ export function initAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
+  // depois de uma atualização o jogo volta sozinho: o som liga no primeiro toque
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (ctx.state === 'suspended') ctx.resume(); });
   out = node('createDynamicsCompressor', { threshold: -14, ratio: 6 });
   out.connect(ctx.destination);
   const rate = ctx.sampleRate;
