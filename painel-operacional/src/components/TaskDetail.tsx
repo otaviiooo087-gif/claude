@@ -9,6 +9,7 @@ import { calcularMinutosAteTarefa } from '@/lib/etaAutomatico';
 import NavButtons from './NavButtons';
 import ConfirmDialog from './ConfirmDialog';
 import DetergenteAviso from './DetergenteAviso';
+import AlarmeTarefa from './AlarmeTarefa';
 import PromptMinutosDialog from './PromptMinutosDialog';
 import CobrarTarefaModal from './CobrarTarefaModal';
 
@@ -175,6 +176,8 @@ export default function TaskDetail({
             ))}
           </div>
         )}
+
+        <AlarmeTarefa task={task} />
 
         {task.observacoes && (
           <div>
