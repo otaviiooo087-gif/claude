@@ -229,6 +229,20 @@ export default function Home() {
               🗑️ Excluir tarefas de exemplo antigas
             </button>
           )}
+          {tasks.some((t) => !t.arquivada && t.data < todayISO()) && (
+            <button
+              onClick={() => {
+                const antigas = tasks.filter((t) => !t.arquivada && t.data < todayISO());
+                setApagando({
+                  msg: `Tirar da agenda as ${antigas.length} tarefa(s) de dias que já passaram? Elas vão para "Arquivadas" (dá para restaurar).`,
+                  ids: antigas.map((t) => `arq:${t.id}`),
+                });
+              }}
+              className="rounded-xl bg-slate-800 py-2.5 text-xs font-semibold text-amber-400"
+            >
+              🧹 Limpar as tarefas de dias que já passaram
+            </button>
+          )}
           {tasksForDate.length > 0 && (
             <button
               onClick={() =>
@@ -289,12 +303,15 @@ export default function Home() {
       {apagando && (
         <ConfirmDialog
           message={apagando.msg}
-          confirmLabel="EXCLUIR"
+          confirmLabel={apagando.ids.some((i) => i.startsWith("arq:")) ? "LIMPAR" : "EXCLUIR"}
           onCancel={() => setApagando(null)}
           onConfirm={async () => {
             const ids = apagando.ids;
             setApagando(null);
-            await excluirTasks(ids);
+            // Ids com "arq:" só são arquivados (não voltam na sincronização com o admin); os demais são excluídos.
+            for (const id of ids.filter((i) => i.startsWith('arq:'))) await arquivarTask(id.slice(4));
+            const paraExcluir = ids.filter((i) => !i.startsWith('arq:'));
+            if (paraExcluir.length > 0) await excluirTasks(paraExcluir);
           }}
         />
       )}

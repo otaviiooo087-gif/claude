@@ -35,7 +35,8 @@ export function useTasks() {
           const chave = [t.data, t.tipo, nome].join('|');
           const outro = vistos.get(chave);
           if (!outro) vistos.set(chave, t);
-          else if (peso(t) > peso(outro)) {
+          // Com o mesmo andamento, vale a versão mais nova (a que foi carregada por último).
+          else if (peso(t) > peso(outro) || (peso(t) === peso(outro) && t.createdAt > outro.createdAt)) {
             sobrando.push(outro.id);
             vistos.set(chave, t);
           } else sobrando.push(t.id);
