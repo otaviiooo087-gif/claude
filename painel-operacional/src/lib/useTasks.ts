@@ -14,7 +14,10 @@ export function useTasks() {
 
   const reload = useCallback(async () => {
     const all = await getAllTasks();
-    all.sort((a, b) => a.ordem - b.ordem);
+    // Dentro de cada dia, sempre pela hora (editar o horário de uma tarefa já a coloca no lugar certo);
+    // na mesma hora, vale a ordem em que foram cadastradas.
+    const hora = (t: Task) => (t.horarioComparacao || '23:59').padStart(5, '0');
+    all.sort((a, b) => a.data.localeCompare(b.data) || hora(a).localeCompare(hora(b)) || a.ordem - b.ordem);
     setTasks(all);
     return all;
   }, []);
